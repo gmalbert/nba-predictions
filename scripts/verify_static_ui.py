@@ -30,6 +30,7 @@ with TemporaryDirectory() as app:
     from browser import configure
     configure(app, lambda name: (data / name).read_text(encoding='utf-8'),
               json.loads((data / 'catalog.json').read_text(encoding='utf-8')))
+    sys.argv[2] = str(Path(app) / 'predictions.py')
     runpy.run_module('streamlit', run_name='__main__', alter_sys=True)
 """
 
