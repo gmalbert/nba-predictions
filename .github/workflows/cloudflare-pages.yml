@@ -1,0 +1,85 @@
+name: Static NBA site on Cloudflare Pages
+
+on:
+  schedule:
+    - cron: '17 */2 * 1-6,10-12 *'
+  workflow_run:
+    workflows: [NBA Nightly Data Pipeline]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nba-cloudflare-pages-production
+
+jobs:
+  refresh:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 26
+    env:
+      TZ: America/New_York
+      PAGES_URL: ${{ vars.CLOUDFLARE_PAGES_URL }}
+    steps:
+      - name: Check the season window
+        id: season
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          nba_day=$(date +%m%d)
+          if [[ "$EVENT_NAME" != workflow_dispatch && "$nba_day" > 0630 && "$nba_day" < 1015 ]]; then
+            echo 'Outside the NBA season window.'
+            echo 'active=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$PAGES_URL" ]]; then
+            echo '::error::Set CLOUDFLARE_PAGES_URL to the production URL of the Git-connected Pages project.'
+            exit 1
+          fi
+          echo 'active=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.season.outputs.active == 'true'
+        with:
+          ref: main
+      - name: Trigger the Git-connected Cloudflare build
+        if: steps.season.outputs.active == 'true'
+        id: trigger
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          requested_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            echo "$requested_at" > .cloudflare-snapshot-revision
+            git add .cloudflare-snapshot-revision
+            git commit -m 'Refresh the static NBA snapshots' \
+              -m $'## Release\n\n- Request a fresh production build in Cloudflare Pages after the scheduled data refresh.'
+            if git push origin HEAD:main; then
+              echo "requested_at=$requested_at" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo '::error::Could not publish a snapshot refresh revision to main.'
+          exit 1
+      - name: Verify Cloudflare has published the fresh snapshot
+        if: steps.season.outputs.active == 'true'
+        env:
+          REQUESTED_AT: ${{ steps.trigger.outputs.requested_at }}
+        run: |
+          base=${PAGES_URL%/}
+          for attempt in {1..40}; do
+            if curl -fsS --max-time 15 "$base/data/catalog.json" -o /tmp/nba-site-catalog.json &&
+               jq -e --arg requested "$REQUESTED_AT" '.refreshRequestedAt == $requested and (.files | length > 0)' /tmp/nba-site-catalog.json >/dev/null; then
+              curl -fsS --max-time 15 "$base/Game_Predictions" | grep -q 'Betting Baseline'
+              exit $?
+            fi
+            sleep 30
+          done
+          echo '::error::Cloudflare has not published the requested NBA snapshot.'
+          exit 1

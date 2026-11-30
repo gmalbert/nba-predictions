@@ -10,10 +10,9 @@ name: NBA Odds Snapshot
 
 on:
   schedule:
-    # Limit the scheduler itself to October–April. The season gate below still
-    # handles the October 1–14 and April 21–30 boundary periods.
-    - cron: '*/30 18-23 * 1-4,10-12 *'   # 2 PM – 7 PM ET
-    - cron: '*/30 0-5 * 1-4,10-12 *'     # 7 PM – 1 AM ET
+    # Include the NBA playoffs through June. The season gate handles October 1–14.
+    - cron: '*/30 18-23 * 1-6,10-12 *'   # 2 PM – 7 PM ET during daylight saving time
+    - cron: '*/30 0-5 * 1-6,10-12 *'     # 8 PM – 1 AM ET during daylight saving time
   workflow_dispatch:
     inputs:
       force:
@@ -50,8 +49,7 @@ jobs:
 
           in_season = (
               (month == 10 and day >= 15) or
-              (month in [11, 12, 1, 2, 3]) or
-              (month == 4 and day <= 20)
+              (month in [11, 12, 1, 2, 3, 4, 5, 6])
           )
 
           active = in_season or force

@@ -428,6 +428,7 @@ line may be higher or lower — always check the real line in the **📊 DK Pick
                         build_cols.append(sec_col)
 
                     gl_disp = recent[build_cols].copy()
+                    gl_disp["GAME_DATE"] = gl_disp["GAME_DATE"].dt.date
                     gl_disp["Result"] = gl_disp[stat_col].apply(
                         lambda x: f"✅ OVER ({x:.1f})" if x > dk_line
                         else f"❌ UNDER ({x:.1f})"
