@@ -20,4 +20,8 @@ build/
 *.egg
 *.egg-info
 *__init__.py
-nba-predictions.code-workspace
+nba-predictions.code-workspacenode_modules/
+public/data/
+public/runtime/
+public/native-client/
+.site-cache/

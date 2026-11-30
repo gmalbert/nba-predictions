@@ -1,6 +1,33 @@
 # NBA Predictions 🏀
 
-A Streamlit-powered data analytics platform for NBA game predictions and DraftKings Pick 6 analysis.
+A data analytics platform for NBA game predictions and DraftKings Pick 6 analysis. The React site runs on static hosting. The Streamlit app remains available as a reference during the migration.
+
+## React site
+
+Use Python 3.13 and Node.js 22 or newer. These commands build and preview the site from the cached data in this checkout.
+
+```sh
+python -m pip install -r requirements-site.txt
+npm ci
+npm run runtime:build
+npm run data:build
+npm run build
+npm run preview
+```
+
+`npm run data:build -- --refresh` also requests current and missing data from the upstream providers. It keeps downloaded data in `.site-cache` for future builds. The regular build uses only the available caches, so an absent date, player, or season can show the page's original empty-data message.
+
+The static site uses the React frontend shipped with Streamlit 1.61.1. The same frontend renders the navigation, toolbar, widgets, tables, and Plotly charts in both builds. A browser worker runs the original page scripts against the published snapshots. The snapshot exporter runs the Python models during the build, and Cloudflare Pages serves the finished files without a server process or a browser API key.
+
+`python scripts/verify_static_ui.py` compares the production bundle with Streamlit in Chromium using the same data. Install Playwright and its Chromium browser to run the comparison.
+
+### Cloudflare Pages
+
+1. Connect a Cloudflare Pages project to the GitHub repository with `main` as its production branch and `dist` as its output directory. Set `SKIP_DEPENDENCY_INSTALL=true`, `PYTHON_VERSION=3.13.3`, `NODE_VERSION=22`, `OMP_NUM_THREADS=2`, and `OPENBLAS_NUM_THREADS=2` in its production build environment.
+2. Set the build command to `python -m pip install -r requirements-site.txt && npm ci && npm run runtime:build && npm run data:build -- --refresh && npm run build`.
+3. Set the `CLOUDFLARE_PAGES_URL` repository variable to the production URL. **Static NBA site on Cloudflare Pages** requests and verifies a deployment every two hours from October 15 through June 30 and after the nightly NBA pipeline succeeds. It can also run on demand from `main`.
+
+Keep the project on its default SPA routing so bookmarked routes such as `/Game_Predictions` and `/Player_Stats` load on direct visits. The last deployed snapshot determines the freshness and coverage of odds, injuries, and stats. If a source times out, the build can reuse cached results. Snapshot generation uses the rolling NBA season in `utils/data_fetcher.py`. NBA and hoopR ingest runs daily in season. Referee assignments refresh after their published release time, and odds are collected every 30 minutes during game hours through the playoffs.
 
 ## Features
 

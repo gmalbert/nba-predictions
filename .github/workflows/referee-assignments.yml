@@ -1,6 +1,6 @@
 name: Refresh Referee Assignments
 
-# Runs daily at 11:00 AM ET (16:00 UTC) during the NBA regular season.
+# Runs daily at 16:00 UTC during the NBA regular season and playoffs.
 # The official.nba.com referee-assignments page is updated around 9 AM ET,
 # so this gives a comfortable buffer.  Also re-runs the prediction preload
 # so page 1 picks up the fresh referee data immediately.
@@ -47,8 +47,7 @@ jobs:
 
           in_season = (
               (month == 10 and day >= 15) or
-              (month in [11, 12, 1, 2, 3]) or
-              (month == 4 and day <= 20)
+              (month in [11, 12, 1, 2, 3, 4, 5, 6])
           )
 
           active = in_season or force
