@@ -105,7 +105,7 @@ if view_mode == "League Rankings":
         with tab_obj:
             available = [c for c in col_set if c in team_stats.columns]
             sort_c = sort_col if sort_col in team_stats.columns else available[-1]
-            display_df = team_stats[available].sort_values(sort_c, ascending=ascending).reset_index(drop=True)
+            display_df = team_stats[available].sort_values(sort_c, ascending=ascending, kind="stable").reset_index(drop=True)
             display_df.index += 1
             for col in display_df.select_dtypes("number").columns:
                 display_df[col] = display_df[col].round(3)

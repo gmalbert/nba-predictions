@@ -1,6 +1,25 @@
 name: Static NBA site on Cloudflare Pages
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-pages.yml'
+      - '.streamlit/config.toml'
+      - 'config/**'
+      - 'data_files/**'
+      - 'footer.py'
+      - 'index.html'
+      - 'models/**'
+      - 'package*.json'
+      - 'pages/**'
+      - 'predictions.py'
+      - 'public/**'
+      - 'requirements-site.txt'
+      - 'scripts/**'
+      - 'src/**'
+      - 'utils/**'
+      - 'vite.config.js'
   schedule:
     - cron: '17 */2 * 1-6,10-12 *'
   workflow_run:
@@ -30,9 +49,10 @@ jobs:
         id: season
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PAGES_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK }}
         run: |
           nba_day=$(date +%m%d)
-          if [[ "$EVENT_NAME" != workflow_dispatch && "$nba_day" > 0630 && "$nba_day" < 1015 ]]; then
+          if [[ ( "$EVENT_NAME" == schedule || "$EVENT_NAME" == workflow_run ) && "$nba_day" > 0630 && "$nba_day" < 1015 ]]; then
             echo 'Outside the NBA season window.'
             echo 'active=false' >> "$GITHUB_OUTPUT"
             exit 0
@@ -41,12 +61,16 @@ jobs:
             echo '::error::Set CLOUDFLARE_PAGES_URL to the production URL of the Git-connected Pages project.'
             exit 1
           fi
+          if [[ -z "$PAGES_DEPLOY_HOOK" ]]; then
+            echo '::error::Set CLOUDFLARE_PAGES_DEPLOY_HOOK to the deploy hook for production main.'
+            exit 1
+          fi
           echo 'active=true' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.season.outputs.active == 'true'
         with:
           ref: main
-      - name: Trigger the Git-connected Cloudflare build
+      - name: Record the requested snapshot revision
         if: steps.season.outputs.active == 'true'
         id: trigger
         run: |
@@ -67,6 +91,11 @@ jobs:
           done
           echo '::error::Could not publish a snapshot refresh revision to main.'
           exit 1
+      - name: Request a Cloudflare production build
+        if: steps.season.outputs.active == 'true'
+        env:
+          PAGES_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error --max-time 30 --request POST --output /dev/null "$PAGES_DEPLOY_HOOK"
       - name: Verify Cloudflare has published the fresh snapshot
         if: steps.season.outputs.active == 'true'
         env:
