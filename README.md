@@ -1,6 +1,33 @@
 # NBA Predictions 🏀
 
-A Streamlit-powered data analytics platform for NBA game predictions and DraftKings Pick 6 analysis.
+A data analytics platform for NBA game predictions and DraftKings Pick 6 analysis. The React site runs on static hosting. The Streamlit app remains available as a reference during the migration.
+
+## React site
+
+Use Python 3.13 and Node.js 22 or newer. These commands build and preview the site from the cached data in this checkout.
+
+```sh
+python -m pip install -r requirements-site.txt
+npm ci
+npm run runtime:build
+npm run data:build
+npm run build
+npm run preview
+```
+
+`npm run data:build -- --refresh` also requests current and missing data from the upstream providers. It keeps downloaded data in `.site-cache` for future builds. The regular build uses only the available caches, so an absent date, player, or season can show the page's original empty-data message.
+
+The static site uses the React frontend shipped with Streamlit 1.61.1. The same frontend renders the navigation, toolbar, widgets, tables, and Plotly charts in both builds. A browser worker runs the original page scripts against the published snapshots. The snapshot exporter runs the Python models during the build, and Cloudflare Pages serves the finished files without a server process or a browser API key.
+
+`python scripts/verify_static_ui.py` compares the production bundle with Streamlit in Chromium using the same data. Install Playwright and its Chromium browser to run the comparison.
+
+### Cloudflare Pages
+
+1. Create a **Direct Upload** Pages project. Add its name as the `CLOUDFLARE_PAGES_PROJECT` repository variable.
+2. Add the `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` repository secrets. Grant the token Pages edit access for that account.
+3. Run **Static NBA site on Cloudflare Pages** from GitHub Actions on the deployment branch. The workflow publishes `dist/`, refreshes the site every two hours on the default branch, and redeploys when the configured app or data files change on `main`.
+
+Keep the project on its default SPA routing so bookmarked routes such as `/Game_Predictions` and `/Player_Stats` load on direct visits. The last deployed snapshot determines the freshness and coverage of odds, injuries, and stats. If a source times out, the build can reuse cached results. Snapshot generation uses the season configuration in `utils/data_fetcher.py`.
 
 ## Features
 
@@ -22,7 +49,7 @@ A Streamlit-powered data analytics platform for NBA game predictions and DraftKi
 
 | Category | Tools |
 |----------|-------|
-| **App Framework** | Streamlit |
+| **App Framework** | Streamlit 1.61.1 React frontend on Cloudflare Pages |
 | **Data** | nba_api, BeautifulSoup4, requests |
 | **Analysis** | pandas, NumPy, SciPy, statsmodels |
 | **ML Models** | scikit-learn, XGBoost, LightGBM |

@@ -76,12 +76,8 @@ def _show_leaders(df, stat, label, top_n):
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
-    with st.sidebar:
-        st.image("data_files/logo.png", width=200)
-        st.markdown("---")
-    
-    st.title("🎯 DraftKings Pick 6 – NBA")
-    st.markdown("---")
+    st.title("DraftKings Pick 6 – NBA")
+    st.caption("Compare player props with model projections, or look up a player's recent stats.")
 
     # ── Load shared data ──────────────────────────────────────────────────────
     all_players = get_all_active_players()
@@ -110,25 +106,24 @@ def main():
             st.warning("⚠️ League stats not available. Could not generate top picks.")
         else:
             # ── Filters ───────────────────────────────────────────────────────
-            fc1, fc2, fc3, fc4 = st.columns(4)
-            with fc1:
-                pick_stat = st.selectbox(
-                    "Prop Type",
-                    ["PTS", "REB", "AST", "FG3M"],
-                    key="top_picks_stat",
-                )
-            with fc2:
-                min_gp = st.slider("Min Games Played", 10, 50, 20, key="top_picks_gp")
-            with fc3:
-                top_n_picks = st.slider("Players to show", 10, 50, 25, key="top_picks_n")
-            with fc4:
-                sort_opt = st.selectbox(
-                    "Sort By",
-                    ["Season Avg ↓", "Consistency ↓", "GP ↓"],
-                    key="top_picks_sort",
-                )
-
-            st.markdown("---")
+            with st.container(border=True, key="bb-page-filters"):
+                fc1, fc2, fc3, fc4 = st.columns(4)
+                with fc1:
+                    pick_stat = st.selectbox(
+                        "Prop Type",
+                        ["PTS", "REB", "AST", "FG3M"],
+                        key="top_picks_stat",
+                    )
+                with fc2:
+                    min_gp = st.slider("Min Games Played", 10, 50, 20, key="top_picks_gp")
+                with fc3:
+                    top_n_picks = st.slider("Players to show", 10, 50, 25, key="top_picks_n")
+                with fc4:
+                    sort_opt = st.selectbox(
+                        "Sort By",
+                        ["Season Avg ↓", "Consistency ↓", "GP ↓"],
+                        key="top_picks_sort",
+                    )
 
             # ── Build candidates table ─────────────────────────────────────
             stat_labels = {"PTS": "Points", "REB": "Rebounds", "AST": "Assists", "FG3M": "3-Pointers"}
@@ -183,12 +178,11 @@ def main():
                 df_picks.insert(0, "#", range(1, len(df_picks) + 1))
 
                 # Confidence tier metrics
-                t1, t2, t3 = st.columns(3)
-                t1.metric("🔥 Elite",  len(df_picks[df_picks["Tier"] == "🔥 ELITE"]))
-                t2.metric("💪 Strong", len(df_picks[df_picks["Tier"] == "💪 STRONG"]))
-                t3.metric("✅ Good",   len(df_picks[df_picks["Tier"] == "✅ GOOD"]))
-
-                st.markdown("---")
+                with st.container(key="bb-scorecard"):
+                    t1, t2, t3 = st.columns(3)
+                    t1.metric("Elite", len(df_picks[df_picks["Tier"] == "🔥 ELITE"]))
+                    t2.metric("Strong", len(df_picks[df_picks["Tier"] == "💪 STRONG"]))
+                    t3.metric("Good", len(df_picks[df_picks["Tier"] == "✅ GOOD"]))
 
                 # Build display df
                 rename = {
@@ -239,10 +233,11 @@ line may be higher or lower — always check the real line in the **📊 DK Pick
     # TAB 2: DK Pick 6 Calculator
     # =========================================================================
     with tab2:
-        st.subheader("📊 DraftKings Pick 6 – Line Comparison")
-        st.markdown("Enter a player and their DraftKings Pick 6 line to get the model's prediction")
+        st.subheader("DraftKings Pick 6 – Line Comparison")
+        st.caption("Enter a player and their DraftKings Pick 6 line to get the model's prediction.")
 
-        input_col1, input_col2 = st.columns([2, 1])
+        with st.container(border=True, key="bb-page-filters-calculator"):
+            input_col1, input_col2 = st.columns([2, 1])
 
         # ── Player search ─────────────────────────────────────────────────────
         with input_col1:
@@ -428,6 +423,7 @@ line may be higher or lower — always check the real line in the **📊 DK Pick
                         build_cols.append(sec_col)
 
                     gl_disp = recent[build_cols].copy()
+                    gl_disp["GAME_DATE"] = gl_disp["GAME_DATE"].dt.date
                     gl_disp["Result"] = gl_disp[stat_col].apply(
                         lambda x: f"✅ OVER ({x:.1f})" if x > dk_line
                         else f"❌ UNDER ({x:.1f})"

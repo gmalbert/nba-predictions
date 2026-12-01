@@ -16,6 +16,11 @@ __pycache__/
 *.tar.gz
 *.egg-info/
 dist/
+node_modules/
+public/data/
+public/runtime/
+public/native-client/
+.site-cache/
 build/
 *.egg
 *.egg-info

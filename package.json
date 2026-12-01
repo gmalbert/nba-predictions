@@ -1,0 +1,15 @@
+{
+  "name": "nba-predictions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data:build": "python scripts/export_site_data.py",
+    "runtime:build": "python scripts/prepare_browser_runtime.py",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^7.3.1"
+  }
+}

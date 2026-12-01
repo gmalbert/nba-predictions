@@ -28,7 +28,7 @@ def _prob_bar_html(home_prob: float, home: str, away: str) -> str:
         f'<div style="width:{hp}%;background:{NBA_BLUE};color:white;display:flex;align-items:center;justify-content:center">{hp}%</div>'
         f'<div style="width:{ap}%;background:{NBA_RED};color:white;display:flex;align-items:center;justify-content:center">{ap}%</div>'
         f'</div>'
-        f'<div style="display:flex;justify-content:space-between;font-size:0.7rem;color:#888;margin-top:2px">'
+        f'<div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--bb-home-muted,#888);margin-top:2px">'
         f'<span>{home}</span><span>{away}</span></div>'
     )
 
@@ -49,21 +49,17 @@ def home_page():
         CURRENT_SEASON,
     )
     from utils.model_utils import load_eval_metrics, load_totals_model
-    from utils.prediction_engine import predict_total_points
+    from utils.prediction_engine import compare_spread, format_model_spread, predict_total_points
     from utils.feature_engine import engineer_team_features
     from utils.data_fetcher import get_league_game_log_cached
 
     # ── Header ────────────────────────────────────────────────────────────────
-    hdr_left, hdr_right = st.columns([1, 4])
-    with hdr_left:
-        st.image("data_files/logo.png", width=130)
-    with hdr_right:
-        st.markdown(
-            f"<h1 style='margin-bottom:0'>Betting Baseline</h1>"
-            f"<p style='color:#888;margin-top:2px'>NBA Predictions · {CURRENT_SEASON} · "
-            f"{datetime.now(tz=_ET).strftime('%A, %B %d, %Y')}</p>",
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        f"<h1 style='margin-bottom:0'>Betting Baseline</h1>"
+        f"<p style='color:var(--bb-home-muted,#888);margin-top:2px'>NBA Predictions · {CURRENT_SEASON} · "
+        f"{datetime.now(tz=_ET).strftime('%A, %B %d, %Y')}</p>",
+        unsafe_allow_html=True,
+    )
 
     st.markdown("---")
 
@@ -108,23 +104,17 @@ def home_page():
         with left_col:
             st.markdown(f"### 🏀 Today's Matchups ({total_games})")
 
-            for _, g in preds_df.iterrows():
+            for index, (_, g) in enumerate(preds_df.iterrows()):
                 home = g.get("home_team", "Home")
                 away = g.get("away_team", "Away")
                 hp   = float(g.get("home_win_prob", 0.5))
                 conf = g.get("confidence", "Medium")
                 spread = g.get("predicted_spread", None)
 
-                spread_str = ""
-                if spread is not None:
-                    try:
-                        spread_val = float(spread)
-                        fav  = home if spread_val < 0 else away
-                        spread_str = f"· {fav} -{abs(spread_val):.1f}"
-                    except (TypeError, ValueError):
-                        pass
+                model_spread = format_model_spread(home, away, spread)
+                spread_str = f"· {model_spread}" if model_spread != "—" else ""
 
-                with st.container(border=True):
+                with st.container(border=True, key=f"bb-home-matchup-{index}"):
                     row_l, row_r = st.columns([5, 2])
                     with row_l:
                         st.markdown(
@@ -208,25 +198,16 @@ def home_page():
 
                 # ─ Spread cover ─────────────────────────────────────────────
                 if go and pred_spread is not None:
-                    try:
-                        sp_vals = [v for v in (go.get("home_spread") or {}).values() if v is not None]
-                        if sp_vals:
-                            cons_sp = float(np.mean(sp_vals))
-                            edge = float(pred_spread) + cons_sp  # pos = home covers
-                            if edge > 0:
-                                pick = f"{home} {cons_sp:+.1f}"
-                                cover_who = home
-                            else:
-                                pick = f"{away} +{abs(cons_sp):.1f}"
-                                cover_who = away
-                            spread_picks.append({
-                                "game": f"{away} @ {home}", "pick": pick,
-                                "cover": cover_who, "edge": abs(edge),
-                                "pred": float(pred_spread), "line": cons_sp,
-                                "conf": conf, "score": abs(edge),
-                            })
-                    except (TypeError, ValueError):
-                        pass
+                    lines = pd.to_numeric(list((go.get("home_spread") or {}).values()), errors="coerce")
+                    comparison = compare_spread(pred_spread, float(np.nanmean(lines))) if np.isfinite(lines).any() else None
+                    if comparison and comparison[0] != "push":
+                        side, model_line, market_line, edge = comparison
+                        pick = home if side == "home" else away
+                        spread_picks.append({
+                            "game": f"{away} @ {home}", "pick": f"{pick} {market_line:+.1f}",
+                            "pred": model_line, "line": market_line, "edge": edge,
+                            "conf": conf, "score": edge,
+                        })
 
                 # ─ O/U ──────────────────────────────────────────────────────
                 if totals_model is not None and hid and aid:
@@ -265,7 +246,7 @@ def home_page():
                 bs = spread_picks[0]
                 best_bets.append({**bs, "type": "📐 Spread", "color_start": "#064e3b", "color_end": "#065f46",
                                   "headline": bs["pick"],
-                                  "subline": f"Model: {bs['pred']:+.1f} · Line: {bs['line']:+.1f} · Edge: {bs['edge']:.1f}",
+                                  "subline": f"Model: {bs['pred']:+.1f} · Consensus: {bs['line']:+.1f} · Edge: {bs['edge']:.1f}",
                                   "badge": "Covers ✅", "good": True})
 
             if ou_picks:
@@ -319,28 +300,23 @@ def home_page():
 
     st.markdown("---")
 
-    st.markdown("---")
-
     # ── Navigation tiles ──────────────────────────────────────────────────────
     st.markdown("### Explore")
-    nc1, nc2, nc3, nc4, nc5, nc6 = st.columns(6)
     tiles = [
-        ("🏀", "Predictions", "Win probabilities, spreads & matchup analysis", "pages/1_Game_Predictions.py"),
-        ("🎯", "Pick 6",           "DK Pick 6 player prop builder",                "pages/2_Pick_6.py"),
-        ("🏆", "Standings",        "Full conference & division standings",           "pages/3_Standings.py"),
-        ("📊", "Team Stats",       "Advanced team metrics & trend charts",          "pages/4_Team_Stats.py"),
-        ("👤", "Player Stats",     "Per-player dashboards & rolling averages",      "pages/5_Player_Stats.py"),
-        ("🔬", "Models","Accuracy, calibration & feature importance",    "pages/6_Model_Performance.py"),
+        ("calendar_today", "Game Predictions", "Win probabilities, spreads, and matchup analysis", "pages/1_Game_Predictions.py"),
+        ("layers", "Pick 6", "Compare player props with model projections", "pages/2_Pick_6.py"),
+        ("leaderboard", "Standings", "Conference and division standings", "pages/3_Standings.py"),
+        ("bar_chart", "Team Stats", "Team ratings, trends, and comparisons", "pages/4_Team_Stats.py"),
+        ("person", "Player Stats", "Player game logs and rolling averages", "pages/5_Player_Stats.py"),
+        ("trending_up", "Model Performance", "Model accuracy, calibration, and feature importance", "pages/6_Model_Performance.py"),
     ]
-    for col, (icon, title, desc, path) in zip([nc1, nc2, nc3, nc4, nc5, nc6], tiles):
-        with col:
-            with st.container(border=True):
-                st.markdown(
-                    f'<div style="text-align:center;font-size:1.6rem;padding-top:4px">{icon}</div>',
-                    unsafe_allow_html=True,
-                )
-                st.page_link(path, label=f"**{title}**")
-                st.caption(desc)
+    with st.container(key="bb-home-explore"):
+        with st.container(key="bb-home-explore-grid"):
+            for icon, title, desc, path in tiles:
+                with st.container(border=True, key=f"bb-home-shortcut-{icon}"):
+                    st.html(f'<span class="bb-explore-icon" aria-hidden="true">{icon}</span>')
+                    st.page_link(path, label=title)
+                    st.caption(desc)
 
     # Betting Oracle footer component
     add_betting_oracle_footer()
@@ -366,4 +342,6 @@ pg = st.navigation(
         ],
     }
 )
+st.logo("data_files/logo.png", size="large")
+st.sidebar.html('<div id="bb-theme-picker"></div>')
 pg.run()

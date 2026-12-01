@@ -19,18 +19,15 @@ NBA_BLUE = "#1D428A"
 NBA_RED  = "#C8102E"
 
 
-# ── Sidebar ────────────────────────────────────────────────────────────────────
+st.title("Standings")
+st.caption("NBA standings by conference or division.")
 
-with st.sidebar:
-    st.image("data_files/logo.png", width=200)
-    st.markdown("---")
-    season_select = st.selectbox("Season", HISTORICAL_SEASONS[::-1], index=0)
-    view_mode = st.radio("View", ["Conference", "Division"])
-
-# ── Load ───────────────────────────────────────────────────────────────────────
-
-st.title("🏆 Standings")
-st.caption(f"Season: {season_select}")
+with st.container(border=True, key="bb-page-filters"):
+    season_col, view_col = st.columns([1, 2], vertical_alignment="center")
+    with season_col:
+        season_select = st.selectbox("Season", HISTORICAL_SEASONS[::-1], index=0)
+    with view_col:
+        view_mode = st.radio("View", ["Conference", "Division"], horizontal=True)
 
 with st.spinner("Loading standings..."):
     standings = get_standings(season_select)

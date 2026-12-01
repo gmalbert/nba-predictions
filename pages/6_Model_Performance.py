@@ -41,8 +41,6 @@ GREEN    = "#16a34a"
 # ── Sidebar ────────────────────────────────────────────────────────────────────
 
 with st.sidebar:
-    st.image("data_files/logo.png", width=200)
-    st.markdown("---")
     model_choice = st.selectbox("Model", ["Ensemble", "XGBoost", "LightGBM", "Logistic Regression", "Random Forest"])
     season_eval  = st.selectbox("Evaluation Season", HISTORICAL_SEASONS[::-1], index=0)
     st.markdown("---")

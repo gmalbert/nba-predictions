@@ -32,7 +32,7 @@ from utils.data_fetcher import (
     BOOK_LABELS,
     CURRENT_SEASON,
 )
-from utils.prediction_engine import predict_today_games, win_prob_to_spread, predict_total_points
+from utils.prediction_engine import compare_spread, format_model_spread, predict_today_games, predict_total_points
 from utils.model_utils import load_models, load_totals_model, EloSystem, MODEL_DIR
 from utils.feature_engine import engineer_team_features
 from utils.feature_engine import enrich_with_nbastuffer_team
@@ -140,23 +140,23 @@ def _ev_badge(ev: float) -> str:
     return f'<span style="background:#dc2626;color:white;padding:1px 8px;border-radius:10px;font-size:0.75rem;font-weight:700">−EV ${ev:.2f}</span>'
 
 
-# ── Sidebar ────────────────────────────────────────────────────────────────────
+st.title("Game Predictions")
+st.caption(f"Win probabilities, spreads, and matchup analysis · {CURRENT_SEASON}")
 
-with st.sidebar:
-    st.image("data_files/logo.png", width=200)
-    st.markdown("---")
-    selected_date = st.date_input("Game Date", value=datetime.now(tz=ZoneInfo("America/New_York")).date())
-    conf_filter   = st.selectbox("Confidence Filter", ["All", "High", "Medium", "Low"])
-    show_injuries = st.checkbox("Show injury report", value=False)
-    show_odds     = st.checkbox("Show multi-book odds", value=True)
-    st.markdown("---")
-    st.caption(f"Season: {CURRENT_SEASON}")
+with st.container(border=True, key="bb-page-filters"):
+    date_col, confidence_col, options_col = st.columns(3, vertical_alignment="center")
+    with date_col:
+        selected_date = st.date_input("Game Date", value=datetime.now(tz=ZoneInfo("America/New_York")).date())
+    with confidence_col:
+        conf_filter = st.selectbox("Confidence Filter", ["All", "High", "Medium", "Low"])
+    with options_col:
+        show_injuries = st.checkbox("Show injury report", value=False)
+        show_odds = st.checkbox("Show multi-book odds", value=True)
 
 game_date_str = selected_date.strftime("%m/%d/%Y")
 
 # ── Main Content ───────────────────────────────────────────────────────────────
 
-st.title("🏀 Game Predictions")
 st.caption(f"Predictions for {selected_date.strftime('%A, %B %d, %Y')}")
 
 # Load models (quiet on missing)
@@ -181,16 +181,15 @@ else:
             st.stop()
 
     # Summary metrics row
-    col1, col2, col3, col4 = st.columns(4)
     high_cnt   = len(preds_df[preds_df["confidence"] == "High"])
     med_cnt    = len(preds_df[preds_df["confidence"] == "Medium"])
     avg_prob   = preds_df["home_win_prob"].clip(upper=0.99).apply(lambda p: max(p, 1-p)).mean()
-    col1.metric("Total Games", len(preds_df))
-    col2.metric("High Confidence", high_cnt)
-    col3.metric("Medium Confidence", med_cnt)
-    col4.metric("Avg Conviction", f"{avg_prob:.0%}")
-
-    st.markdown("---")
+    with st.container(key="bb-scorecard"):
+        col1, col2, col3, col4 = st.columns(4)
+        col1.metric("Total Games", len(preds_df))
+        col2.metric("High Confidence", high_cnt)
+        col3.metric("Medium Confidence", med_cnt)
+        col4.metric("Avg Conviction", f"{avg_prob:.0%}")
 
     # Game cards
     teams_df = get_all_teams()
@@ -378,7 +377,7 @@ else:
                 m1, m2, m3, m4 = st.columns(4)
                 m1.metric("Home Win %",  f"{hprob:.0%}")
                 m2.metric("Away Win %",  f"{aprob:.0%}")
-                m3.metric("Spread",      f"{'Home' if spread < 0 else 'Away'} {abs(spread):.1f}")
+                m3.metric("Model Spread", format_model_spread("Home", "Away", spread))
                 if edge is not None:
                     m4.metric("Edge vs Market", f"{edge:+.1%}")
 
@@ -408,7 +407,8 @@ else:
                     st.plotly_chart(fig2, width='stretch', config={"displayModeBar": False})
 
             # ── Betting Signals ────────────────────────────────────────────────
-            _has_spread = cons_spread is not None
+            spread_comparison = compare_spread(spread, cons_spread)
+            _has_spread = spread_comparison is not None
             _has_ou     = bool(ou_result.get("predicted_total"))
             _has_ev     = home_ev is not None or away_ev is not None
 
@@ -420,18 +420,15 @@ else:
                 # 1. Spread cover
                 with bs1:
                     if _has_spread:
-                        # predicted_spread: positive = home wins by X pts
-                        # cons_spread: negative = home is favorite by |X| (market convention)
-                        # home covers when predicted margin exceeds the spread
-                        home_covers = (spread + cons_spread) > 0
-                        cover_icon  = "✅" if home_covers else "❌"
-                        cover_label = f"{home} Covers" if home_covers else f"{home} No Cover"
+                        side, model_line, market_line, _ = spread_comparison
+                        team = away if side == "away" else home
+                        cover_label = f"✅ {team} Covers" if side != "push" else "Projected push"
                         st.metric(
-                            label=f"Spread Cover (line: {home} {cons_spread:+.1f})",
-                            value=f"{cover_icon} {cover_label}",
-                            delta=f"Model {spread:+.1f} | Line {cons_spread:+.1f}",
-                            delta_color="normal" if home_covers else "inverse",
-                            help="Whether model's predicted margin beats the consensus spread.",
+                            label=f"Spread Cover ({team} {market_line:+.1f})",
+                            value=cover_label,
+                            delta=f"Model {model_line:+.1f} | Consensus {market_line:+.1f}",
+                            delta_color="off",
+                            help="Model and consensus lines are shown from the same team's perspective.",
                         )
                     else:
                         st.metric("Spread Cover", "No line available")

@@ -45,11 +45,40 @@ PAYOUT_TABLE: dict[int, int] = {2: 3, 3: 5, 4: 10, 5: 20, 6: 40}
 
 def win_prob_to_spread(home_win_prob: float) -> float:
     """
-    Convert home team win probability to approximate point spread.
+    Convert home team win probability to the projected home scoring margin.
+    Positive means a home win. The home team's handicap is the opposite sign.
     Based on logistic calibration against historical closing lines.
     """
     p = np.clip(home_win_prob, 0.01, 0.99)
     return round(-13.0 * np.log((1.0 - p) / p), 1)
+
+
+def format_model_spread(home, away, home_margin):
+    """Show the projected favorite with its implied handicap."""
+    try:
+        home_margin = float(home_margin)
+    except (TypeError, ValueError):
+        return "—"
+    if not np.isfinite(home_margin):
+        return "—"
+    if home_margin == 0:
+        return "Pick’em"
+    favorite = home if home_margin > 0 else away
+    return f"{favorite} {-abs(home_margin):+.1f}"
+
+
+def compare_spread(home_margin, home_line):
+    """Return the covering side, its model line, its market line and the edge."""
+    try:
+        home_margin, home_line = float(home_margin), float(home_line)
+    except (TypeError, ValueError):
+        return None
+    if not np.isfinite([home_margin, home_line]).all():
+        return None
+    home_edge = round(home_margin + home_line, 10)
+    if home_edge < 0:
+        return "away", home_margin, -home_line, -home_edge
+    return "home" if home_edge > 0 else "push", -home_margin, home_line, home_edge
 
 
 def assign_confidence_tier(
@@ -93,10 +122,16 @@ def predict_today_games(
         elo_path = MODEL_DIR / "elo_system.pkl"
         elo = EloSystem.load(elo_path) if elo_path.exists() else None
 
+    # Check the schedule first so a genuine off-day can publish an empty
+    # artifact, while provider failures remain distinguishable from no games.
+    games_header, _ = get_today_scoreboard(game_date, strict=True)
+    if games_header.empty:
+        return pd.DataFrame()
+
     # Build team features from current season log
     game_log = get_league_game_log_cached(CURRENT_SEASON)
     if game_log.empty:
-        return pd.DataFrame()
+        raise RuntimeError(f"No game log available for current NBA season {CURRENT_SEASON}")
 
     game_log["GAME_DATE"] = pd.to_datetime(game_log["GAME_DATE"])
 
@@ -124,11 +159,6 @@ def predict_today_games(
     team_feat: dict[int, pd.DataFrame] = {}
     for tid, grp in game_log.groupby("TEAM_ID"):
         team_feat[int(tid)] = engineer_team_features(grp.sort_values("GAME_DATE"))
-
-    # Get today's games
-    games_header, _ = get_today_scoreboard(game_date)
-    if games_header.empty:
-        return pd.DataFrame()
 
     # Market implied probabilities
     market_map: dict[str, float] = {}
