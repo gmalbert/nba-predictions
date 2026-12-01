@@ -7,6 +7,7 @@
     "runtime:build": "python scripts/prepare_browser_runtime.py",
     "dev": "vite",
     "build": "vite build",
+    "build:pages": "python -m pip install -r requirements-site.txt && npm ci && npm run runtime:build && npm run data:build -- --refresh && npm run build",
     "preview": "vite preview"
   },
   "devDependencies": {

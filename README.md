@@ -24,7 +24,7 @@ The static site uses the React frontend shipped with Streamlit 1.61.1. The same 
 ### Cloudflare Pages
 
 1. Connect a Cloudflare Pages project to the GitHub repository with `main` as its production branch and `dist` as its output directory. Set `SKIP_DEPENDENCY_INSTALL=true`, `PYTHON_VERSION=3.13.3`, `NODE_VERSION=22`, `OMP_NUM_THREADS=2`, and `OPENBLAS_NUM_THREADS=2` in its production build environment.
-2. Set the build command to `python -m pip install -r requirements-site.txt && npm ci && npm run runtime:build && npm run data:build -- --refresh && npm run build`.
+2. Set the build command to `npm run build:pages`. This installs the Python and Node dependencies, prepares the browser runtime, refreshes the data snapshots, and builds `dist`.
 3. Create a Pages deploy hook for `main` and store its URL in the GitHub Actions secret `CLOUDFLARE_PAGES_DEPLOY_HOOK`. Set `CLOUDFLARE_PAGES_URL` to the production URL. Use the workflow to trigger production builds and disable automatic branch deployments in the Pages project to avoid duplicate builds.
 4. **Static NBA site on Cloudflare Pages** requests and verifies a deployment every two hours from October 15 through June 30, after the nightly NBA pipeline succeeds, and when the site source changes on `main`. It can also run on demand from `main`.
 
