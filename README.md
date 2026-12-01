@@ -50,7 +50,7 @@ Keep the project on its default SPA routing so bookmarked routes such as `/Game_
 
 | Category | Tools |
 |----------|-------|
-| **App Framework** | Streamlit |
+| **App Framework** | Streamlit 1.61.1 React frontend on Cloudflare Pages |
 | **Data** | nba_api, BeautifulSoup4, requests |
 | **Analysis** | pandas, NumPy, SciPy, statsmodels |
 | **ML Models** | scikit-learn, XGBoost, LightGBM |

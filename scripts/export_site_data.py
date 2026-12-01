@@ -324,7 +324,7 @@ def export_runtime():
             "american_to_decimal", "expected_value", "kelly_criterion", "get_best_lines",
         )))
         archive.writestr("prediction_math.py", copy_functions(ROOT / "utils/prediction_engine.py", (
-            "win_prob_to_spread", "predict_player_prop",
+            "win_prob_to_spread", "format_model_spread", "compare_spread", "predict_player_prop",
         )))
 
 

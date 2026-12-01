@@ -1,3 +1,5 @@
+import './home-theme.js'
+
 const worker = new Worker('/native-worker.js')
 const NativeWebSocket = window.WebSocket
 const originalFetch = window.fetch.bind(window)

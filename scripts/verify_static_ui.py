@@ -12,7 +12,7 @@ from time import monotonic, sleep
 from urllib.request import urlopen
 
 from PIL import Image, ImageChops
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -93,6 +93,25 @@ def compare(static, reference, caption):
     print(f"Visual match: {caption}{detail}", flush=True)
 
 
+def verify_print_menu(page):
+    page.evaluate("window.print = () => { window.printInvoked = true }")
+    trigger = page.get_by_role("button", name="Main menu", exact=True)
+    popover = page.get_by_test_id("stMainMenuPopover")
+    print_item = popover.get_by_role("menuitem", name="Print", exact=True)
+
+    trigger.press("Enter")
+    expect(popover).to_have_text("Print")
+    expect(print_item).to_be_focused()
+    print_item.press("Escape")
+    expect(popover).to_be_hidden()
+    expect(trigger).to_be_focused()
+
+    trigger.press("Enter")
+    print_item.press("Enter")
+    page.wait_for_function("window.printInvoked === true")
+    expect(popover).to_be_hidden()
+
+
 def verify(browser, static_url, reference_url, viewport):
     mobile = viewport["width"] < 768
     with browser.new_context(viewport=viewport, reduced_motion="reduce", is_mobile=mobile, has_touch=mobile) as context:
@@ -104,17 +123,12 @@ def verify(browser, static_url, reference_url, viewport):
             page.goto(url, wait_until="domcontentloaded")
             wait_for_page(page, "Explore")
         compare(static, reference, f"Home at {viewport['width']}px")
+        verify_print_menu(static)
         if mobile:
             assert not sockets, sockets
             return
 
         for page in (static, reference):
-            page.get_by_test_id("stMainMenuButton").click()
-            page.get_by_test_id("stMainMenuPopover").wait_for()
-        compare(static, reference, "Main menu")
-
-        for page in (static, reference):
-            page.keyboard.press("Escape")
             page.get_by_role("link", name="Standings", exact=True).first.click()
             wait_for_page(page, "Standings")
             page.get_by_test_id("stDataFrame").locator("canvas").first.wait_for()

@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 import importlib.metadata
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -107,6 +108,48 @@ class StreamlitEntry(HTMLParser):
         return "/native-client/" + path.removeprefix("./")
 
 
+def export_site_entry(target, entry_url):
+    entry = target / entry_url.removeprefix("/native-client/")
+    # Keep the pinned frontend's menu, focus handling, and native print callback.
+    # Filter its menu before rendering and omit the Streamlit version footer.
+    menu_props = re.compile(
+        r"(children:[\w$]+\([\w$]+,\{)sections:([\w$]+),closeMenu:([\w$]+),"
+        r"metricsMgr:([\w$]+),streamlitVersion:[\w$]+"
+    )
+    source, replacements = menu_props.subn(
+        r'\1sections:[\2.flat().filter(item => item.key === "print")],closeMenu:\3,metricsMgr:\4',
+        entry.read_text(encoding="utf-8"),
+    )
+    if replacements != 1:
+        raise RuntimeError("Unable to locate the menu in the pinned Streamlit frontend.")
+
+    # Connect the sidebar picker to the same theme context as the native menu.
+    # This also updates controls, charts, and data grids rendered outside our CSS.
+    theme_context = "E=(0,K.useMemo)(()=>ax(C,w,T,c),[C,w,T,c]),"
+    if source.count(theme_context) != 1:
+        raise RuntimeError("Unable to locate the theme controls in the pinned Streamlit frontend.")
+    theme_effect = """
+        bbThemeEffect=(0,K.useEffect)(() => {
+          const syncTheme = () => {
+            const mode = document.documentElement.dataset.bbTheme === 'dark' ? 'Dark' : 'Light'
+            const theme = ix(mode, w)
+            if (theme && theme.name !== C.name) T(theme)
+          }
+          document.addEventListener('betting-baseline-theme', syncTheme)
+          syncTheme()
+          return () => document.removeEventListener('betting-baseline-theme', syncTheme)
+        }, [C,w,T]),
+    """
+    source = source.replace(theme_context, theme_context + theme_effect)
+
+    content = source.encode("utf-8")
+    digest = hashlib.sha256(content).hexdigest()[:12]
+    customized = entry.with_name(f"{entry.stem}.betting-baseline-{digest}{entry.suffix}")
+    customized.write_bytes(content)
+    entry.unlink()
+    return "/native-client/" + customized.relative_to(target).as_posix()
+
+
 def export_native_client():
     package = importlib.metadata.distribution("streamlit")
     if package.version != WHEELS["streamlit"]:
@@ -117,6 +160,7 @@ def export_native_client():
     shutil.copyfile(Path(__file__).parent / "site/STREAMLIT-LICENSE", target / "LICENSE.txt")
     parser = StreamlitEntry()
     parser.feed((source / "index.html").read_text(encoding="utf-8"))
+    parser.manifest["entry"] = export_site_entry(target, parser.manifest["entry"])
     (target / "frontend.json").write_text(json.dumps(parser.manifest), encoding="utf-8")
 
 

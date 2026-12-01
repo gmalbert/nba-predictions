@@ -28,23 +28,22 @@ NBA_RED  = "#C8102E"
 GREEN    = "#16a34a"
 
 
-# ── Sidebar ────────────────────────────────────────────────────────────────────
+st.title("Player Stats")
+st.caption("Player game logs, rolling averages, splits, and comparisons.")
 
-with st.sidebar:
-    st.image("data_files/logo.png", width=200)
-    st.markdown("---")
+with st.container(border=True, key="bb-page-filters"):
     all_players = get_all_active_players()
     player_names = sorted(all_players["full_name"].tolist())
-    player_search = st.text_input("Search Player", placeholder="e.g. LeBron James")
-    if player_search:
-        filtered = [n for n in player_names if player_search.lower() in n.lower()]
-        display_list = filtered if filtered else player_names
-    else:
-        display_list = player_names
-
-    selected_name = st.selectbox("Select Player", display_list)
-    season_select = st.selectbox("Season", HISTORICAL_SEASONS[::-1], index=0)
-    log_length    = st.selectbox("Game Log Length", ["Last 5", "Last 10", "Last 20", "Full Season"])
+    search_col, player_col, season_col, log_col = st.columns([2, 2, 1, 1])
+    with search_col:
+        player_search = st.text_input("Search Player", placeholder="e.g. LeBron James")
+    filtered = [name for name in player_names if player_search.lower() in name.lower()]
+    with player_col:
+        selected_name = st.selectbox("Select Player", filtered or player_names)
+    with season_col:
+        season_select = st.selectbox("Season", HISTORICAL_SEASONS[::-1], index=0)
+    with log_col:
+        log_length = st.selectbox("Game Log Length", ["Last 5", "Last 10", "Last 20", "Full Season"])
     compare_mode  = st.checkbox("Compare Players", value=False)
     if compare_mode:
         compare_name = st.selectbox("Compare With", [n for n in player_names if n != selected_name])
@@ -128,8 +127,6 @@ def splits_chart(df: pd.DataFrame, stat_col: str) -> go.Figure:
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 
-st.title("🏃 Player Stats")
-
 player_id = get_player_id(selected_name)
 if player_id is None:
     st.error("Player not found.")
@@ -155,16 +152,17 @@ df_full    = df.sort_values("GAME_DATE")
 
 # ── Player header ──────────────────────────────────────────────────────────────
 
-h1, h2, h3, h4, h5, h6 = st.columns(6)
-for col, stat in zip([h1, h2, h3, h4, h5, h6], ["PTS", "REB", "AST", "FG3M", "STL", "MIN"]):
-    if stat in df_full.columns:
-        season_avg = df_full[stat].mean()
-        l5_avg     = df_full[stat].tail(5).mean()
-        delta      = l5_avg - season_avg
-        col.metric(f"{stat} (season avg)", f"{season_avg:.1f}", delta=f"{delta:+.1f} (L5)")
+st.subheader(selected_name)
+st.caption(f"{season_select} · {len(df_full)} games played")
 
-st.caption(f"{season_select}  |  {len(df_full)} games played")
-st.divider()
+summary_stats = [stat for stat in ["PTS", "REB", "AST", "FG3M", "STL", "MIN"] if stat in df_full.columns]
+if summary_stats:
+    with st.container(key="bb-scorecard"):
+        for col, stat in zip(st.columns(len(summary_stats)), summary_stats):
+            season_avg = df_full[stat].mean()
+            l5_avg = df_full[stat].tail(5).mean()
+            delta = l5_avg - season_avg
+            col.metric(f"{stat} (season avg)", f"{season_avg:.1f}", delta=f"{delta:+.1f} (L5)")
 
 # ── Tabs ───────────────────────────────────────────────────────────────────────
 

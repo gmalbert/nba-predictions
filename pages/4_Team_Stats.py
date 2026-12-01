@@ -7,7 +7,6 @@ rolling trend lines, and advanced metrics for all 30 teams.
 
 import streamlit as st
 import pandas as pd
-import numpy as np
 import plotly.graph_objects as go
 import plotly.express as px
 
@@ -18,10 +17,8 @@ from utils.data_fetcher import (
     get_all_teams,
     get_nbastuffer_teamstats,
     get_databallr_teams,
-    CURRENT_SEASON,
     HISTORICAL_SEASONS,
 )
-from utils.feature_engine import engineer_team_features
 from footer import add_betting_oracle_footer
 
 
@@ -29,25 +26,51 @@ NBA_BLUE = "#1D428A"
 NBA_RED  = "#C8102E"
 
 
-# ── Sidebar ────────────────────────────────────────────────────────────────────
+def filter_widget_key(name, default):
+    """Restore a filter after its widget is hidden in another view."""
+    key = f"_{name}"
+    if key not in st.session_state:
+        st.session_state[key] = st.session_state.get(name, default)
+    return key
 
-with st.sidebar:
-    st.image("data_files/logo.png", width=200)
-    st.markdown("---")
-    all_teams_df = get_all_teams()
-    team_options = sorted(all_teams_df["full_name"].tolist())
-    team_select = st.multiselect(
-        "Select Teams (up to 4)",
-        team_options,
-        default=team_options[:2],
-        max_selections=4,
+
+st.title("Team Stats")
+st.caption("League rankings, team trends, and advanced metrics.")
+
+with st.container(border=True, key="bb-page-filters"):
+    view_mode = st.radio(
+        "View", ["League Rankings", "Team Trends", "Advanced Metrics", "External Advanced"], horizontal=True,
     )
-    season_select = st.selectbox("Season", HISTORICAL_SEASONS[::-1], index=0)
-    rolling_window = st.select_slider(
-        "Rolling Window (games)", options=[5, 10, 15, 20], value=10
-    )
-    st.markdown("---")
-    view_mode = st.radio("View", ["League Rankings", "Team Trends", "Advanced Metrics", "External Advanced"])
+    if view_mode == "League Rankings":
+        st.caption("Ranks all NBA teams for the selected season.")
+    elif view_mode == "External Advanced":
+        st.caption("Use the Season and Split filters under nbastuffer Ratings. databallr shows the current season.")
+
+    if view_mode != "External Advanced":
+        with st.container(horizontal=True):
+            seasons = HISTORICAL_SEASONS[::-1]
+            season_select = st.selectbox(
+                "Season", seasons, key=filter_widget_key("team_stats_season", seasons[0]), width=205,
+            )
+            st.session_state["team_stats_season"] = season_select
+
+            if view_mode in ("Team Trends", "Advanced Metrics"):
+                teams = get_all_teams()
+                name_to_id = dict(zip(teams["full_name"], teams["id"]))
+                team_options = sorted(name_to_id)
+                team_select = st.multiselect(
+                    "Select Teams (up to 4)", team_options, max_selections=4, width=325,
+                    key=filter_widget_key("team_stats_teams", team_options[:2]),
+                )
+                st.session_state["team_stats_teams"] = team_select
+
+            if view_mode == "Team Trends":
+                rolling_window = st.select_slider(
+                    "Rolling Window (games)", options=[5, 10, 15, 20], width=220,
+                    key=filter_widget_key("team_stats_window", 10),
+                    help="Each point in the trend chart averages this many recent games.",
+                )
+                st.session_state["team_stats_window"] = rolling_window
 
 
 # ── Load data ──────────────────────────────────────────────────────────────────
@@ -67,26 +90,14 @@ def load_game_log(season: str):
     return get_league_game_log_cached(season)
 
 
-st.title("📊 Team Stats")
-
-team_stats = load_team_stats(season_select)
-est_metrics = load_estimated_metrics(season_select)
-
-if team_stats.empty:
-    st.warning(f"No team stats data for {season_select}. Run `scripts/fetch_historical.py` first.")
-    st.stop()
-
-# Build team ID lookups
-all_teams_df_local = get_all_teams()
-name_to_id = dict(zip(all_teams_df_local["full_name"], all_teams_df_local["id"]))
-id_to_name = dict(zip(all_teams_df_local["id"], all_teams_df_local["full_name"]))
-id_to_abbr  = dict(zip(all_teams_df_local["id"], all_teams_df_local["abbreviation"]))
-
-
 # ── View: League Rankings ──────────────────────────────────────────────────────
 
 if view_mode == "League Rankings":
     st.subheader(f"📋 League Rankings — {season_select}")
+    team_stats = load_team_stats(season_select)
+    if team_stats.empty:
+        st.warning(f"No team stats data for {season_select}. Run `scripts/fetch_historical.py` first.")
+        st.stop()
 
     stat_tabs = st.tabs(["Offense", "Defense", "Three Point", "Rebounding", "Misc"])
 
@@ -121,7 +132,10 @@ if view_mode == "League Rankings":
             st.dataframe(display_df, width='stretch', hide_index=True)
 
     # Advanced metrics
+    est_metrics = load_estimated_metrics(season_select)
     if not est_metrics.empty:
+        teams = get_all_teams()
+        id_to_name = dict(zip(teams["id"], teams["full_name"]))
         st.markdown("---")
         st.subheader("⚡ Advanced Estimated Metrics")
         adv_display = est_metrics.copy()
@@ -144,7 +158,7 @@ if view_mode == "League Rankings":
 
 elif view_mode == "Team Trends":
     if not team_select:
-        st.info("Select at least one team in the sidebar.")
+        st.info("Select at least one team above.")
         st.stop()
 
     st.subheader(f"📈 Rolling {rolling_window}-Game Trends — {season_select}")
@@ -189,10 +203,11 @@ elif view_mode == "Team Trends":
 
 elif view_mode == "Advanced Metrics":
     if not team_select:
-        st.info("Select at least one team in the sidebar.")
+        st.info("Select at least one team above.")
         st.stop()
 
     st.subheader(f"⚡ Advanced Metrics Comparison — {season_select}")
+    est_metrics = load_estimated_metrics(season_select)
     if est_metrics.empty:
         st.info("Advanced metrics not available. Run fetch_historical.py first.")
         st.stop()

@@ -1,6 +1,24 @@
 [theme]
+font = "sans serif"
+
+[theme.light]
 primaryColor = "#1D428A"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F0F2F6"
+secondaryBackgroundColor = "#F4F7FA"
 textColor = "#1D1D1D"
-font = "sans serif"
+borderColor = "#D5DFE8"
+showWidgetBorder = true
+
+[theme.dark]
+primaryColor = "#8EBBF4"
+backgroundColor = "#101923"
+secondaryBackgroundColor = "#182431"
+textColor = "#F3F6F9"
+borderColor = "#405568"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#0E1E2C"
+secondaryBackgroundColor = "#1B3549"
+textColor = "#F3F6F9"
+borderColor = "#496278"

@@ -45,11 +45,40 @@ PAYOUT_TABLE: dict[int, int] = {2: 3, 3: 5, 4: 10, 5: 20, 6: 40}
 
 def win_prob_to_spread(home_win_prob: float) -> float:
     """
-    Convert home team win probability to approximate point spread.
+    Convert home team win probability to the projected home scoring margin.
+    Positive means a home win. The home team's handicap is the opposite sign.
     Based on logistic calibration against historical closing lines.
     """
     p = np.clip(home_win_prob, 0.01, 0.99)
     return round(-13.0 * np.log((1.0 - p) / p), 1)
+
+
+def format_model_spread(home, away, home_margin):
+    """Show the projected favorite with its implied handicap."""
+    try:
+        home_margin = float(home_margin)
+    except (TypeError, ValueError):
+        return "—"
+    if not np.isfinite(home_margin):
+        return "—"
+    if home_margin == 0:
+        return "Pick’em"
+    favorite = home if home_margin > 0 else away
+    return f"{favorite} {-abs(home_margin):+.1f}"
+
+
+def compare_spread(home_margin, home_line):
+    """Return the covering side, its model line, its market line and the edge."""
+    try:
+        home_margin, home_line = float(home_margin), float(home_line)
+    except (TypeError, ValueError):
+        return None
+    if not np.isfinite([home_margin, home_line]).all():
+        return None
+    home_edge = round(home_margin + home_line, 10)
+    if home_edge < 0:
+        return "away", home_margin, -home_line, -home_edge
+    return "home" if home_edge > 0 else "push", -home_margin, home_line, home_edge
 
 
 def assign_confidence_tier(
