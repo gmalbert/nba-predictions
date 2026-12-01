@@ -27,8 +27,18 @@
   background: var(--bb-home-canvas);
 }
 
+[data-testid="stAppViewContainer"]:has(img[data-testid="stHeaderLogo"]) {
+  --bb-header-logo-height: clamp(4.125rem, 8.25vw, 4.875rem);
+  --bb-collapsed-header-height: calc(var(--bb-header-logo-height) + .5rem);
+}
+
+[data-testid="stHeader"]:has(img[data-testid="stHeaderLogo"]) {
+  height: var(--bb-collapsed-header-height);
+  min-height: var(--bb-collapsed-header-height);
+}
+
 [data-testid="stHeader"] img[data-testid="stHeaderLogo"] {
-  height: clamp(2.75rem, 5.5vw, 3.25rem);
+  height: var(--bb-header-logo-height);
   margin-block: 0;
 }
 
@@ -37,6 +47,10 @@
 }
 
 @media (max-width: 48rem) {
+  [data-testid="stHeader"] div:has(> [data-testid="stExpandSidebarButton"]) {
+    margin-inline-start: .65rem;
+  }
+
   [data-testid="stHeader"] [data-testid="stExpandSidebarButton"] {
     display: inline-flex;
     align-items: center;
@@ -82,7 +96,7 @@
 
 [data-bb-theme] [data-testid="stMainBlockContainer"] {
   padding-inline: clamp(1rem, 3.5vw, 3rem);
-  padding-top: 4.6rem;
+  padding-top: max(4.6rem, calc(var(--bb-collapsed-header-height, 0px) + 1rem));
 }
 
 [class*="st-key-bb-page-filters"][data-testid="stVerticalBlock"] {
