@@ -13,7 +13,6 @@ import sys
 from tempfile import TemporaryDirectory
 from time import sleep
 from unittest.mock import patch
-from zipfile import ZIP_DEFLATED, ZipFile
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -243,7 +242,6 @@ def export_totals(current_games, game_dates, odds):
     model = model_utils.load_totals_model()
     if model is None or current_games.empty or not game_dates:
         return
-    from snapshots import total_key
     teams = {}
     for team, log in current_games.groupby("TEAM_ID"):
         features = feature_engine.engineer_team_features(log.sort_values("GAME_DATE"))
@@ -260,7 +258,8 @@ def export_totals(current_games, game_dates, odds):
         values = [value for value in offers.values() if value is not None]
         lines = [None] + ([sum(values) / len(values)] if values else [])
         for line in lines:
-            key = total_key(game.home_team_id, game.away_team_id, line)
+            matchup = f"{int(game.home_team_id)}:{int(game.away_team_id)}"
+            key = matchup if line is None else f"{matchup}:{float(line):.8f}"
             totals[key] = prediction_engine.predict_total_points(home, away, model, line)
     write("totals.json", totals)
 
@@ -301,31 +300,26 @@ def export_model_renders():
                 write(f"model/{season}/{index}.json", ui.result()["main"])
 
 
-def copy_functions(path, names):
-    source = path.read_text(encoding="utf-8")
-    definitions = {node.name: ast.get_source_segment(source, node) for node in ast.parse(source).body
-                   if isinstance(node, ast.FunctionDef) and node.name in names}
-    return "\n\n".join(definitions[name] for name in names)
-
-
-def export_runtime():
-    files = ["predictions.py", "footer.py", "utils/feature_engine.py"]
-    files.extend(str(path.relative_to(ROOT)) for path in (ROOT / "pages").glob("[1-5]_*.py"))
-    with ZipFile(OUTPUT / "pages.zip", "w", ZIP_DEFLATED) as archive:
-        for name in files:
-            archive.write(ROOT / name, Path(name).as_posix())
-        archive.writestr("utils/__init__.py", "")
-        for name in ("browser.py", "snapshots.py", "native.py"):
-            archive.write(ROOT / "scripts/site" / name, name)
-        archive.write(ROOT / "scripts/site/native_model.py", "pages/6_Model_Performance.py")
-        archive.write(ROOT / ".streamlit/config.toml", ".streamlit/config.toml")
-        archive.write(ROOT / "data_files/logo.png", "data_files/logo.png")
-        archive.writestr("odds_math.py", copy_functions(ROOT / "utils/data_fetcher.py", (
-            "american_to_decimal", "expected_value", "kelly_criterion", "get_best_lines",
-        )))
-        archive.writestr("prediction_math.py", copy_functions(ROOT / "utils/prediction_engine.py", (
-            "win_prob_to_spread", "format_model_spread", "compare_spread", "predict_player_prop",
-        )))
+def export_prop_distributions():
+    """Publish the parameters used to score custom Pick 6 lines in React."""
+    models = {}
+    stat_columns = feature_engine.PROP_STAT_MAP
+    for path in (OUTPUT / "players" / SEASON).glob("*.json"):
+        game_log = pd.DataFrame(**json.loads(path.read_text(encoding="utf-8")))
+        if game_log.empty:
+            continue
+        features = feature_engine.engineer_player_features(game_log).sort_values("GAME_DATE")
+        distributions = {}
+        for stat, column in stat_columns.items():
+            if column not in features:
+                continue
+            values = features[column].dropna().to_numpy()
+            if len(values):
+                mean, std = prediction_engine.player_prop_distribution(values)
+                distributions[stat] = {"mean": mean, "std": std}
+        if distributions:
+            models[path.stem] = distributions
+    write("prop-distributions.json", models)
 
 
 def main(refresh):
@@ -365,7 +359,7 @@ def main(refresh):
     games = export_games(team_logs, refresh)
     export_totals(team_logs[SEASON], games, odds)
     export_model_renders()
-    export_runtime()
+    export_prop_distributions()
     catalog = {
         "date": DAY.isoformat(), "generatedAt": datetime.now(timezone.utc).isoformat(),
         "seasons": list(SEASONS), "currentSeason": SEASON, "models": MODEL_CHOICES,

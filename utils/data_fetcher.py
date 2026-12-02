@@ -12,7 +12,17 @@ from pathlib import Path
 import requests
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import streamlit as st
+from functools import lru_cache
+
+try:
+    from streamlit import cache_data
+except ModuleNotFoundError as exc:
+    if exc.name != "streamlit":
+        raise
+
+    def cache_data(*, ttl):
+        """Reuse lookups for the lifetime of a standalone snapshot build."""
+        return lru_cache(maxsize=128)
 
 _ET = ZoneInfo("America/New_York")
 
@@ -177,7 +187,7 @@ def _espn_scoreboard(game_date: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         })
     return pd.DataFrame(rows), pd.DataFrame()
 
-@st.cache_data(ttl=300)
+@cache_data(ttl=300)
 def get_today_scoreboard(game_date: str | None = None, *, strict: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Fetch scoreboard for today or a given date (MM/DD/YYYY).
@@ -278,7 +288,7 @@ def get_league_game_log(season: str, season_type: str = "Regular Season", *, for
         return get_espn_game_log(season, espn_path)
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_league_game_log_cached(season: str, season_type: str = "Regular Season") -> pd.DataFrame:
     return get_league_game_log(season, season_type)
 
@@ -301,7 +311,7 @@ def get_team_game_log(team_id: int, season: str) -> pd.DataFrame:
     return _read_or_fetch(path, fetch)
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_team_game_log_cached(team_id: int, season: str) -> pd.DataFrame:
     return get_team_game_log(team_id, season)
 
@@ -326,7 +336,7 @@ def get_player_game_log(player_id: int, season: str) -> pd.DataFrame:
     return _read_or_fetch(path, fetch)
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_player_game_log_cached(player_id: int, season: str) -> pd.DataFrame:
     return get_player_game_log(player_id, season)
 
@@ -398,7 +408,7 @@ def get_league_team_stats(season: str, season_type: str = "Regular Season", *, f
     return _read_or_fetch(path, fetch, force=force)
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_league_team_stats_cached(season: str) -> pd.DataFrame:
     return get_league_team_stats(season)
 
@@ -420,7 +430,7 @@ def get_league_player_stats(season: str, season_type: str = "Regular Season", *,
     return _read_or_fetch(path, fetch, force=force)
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_league_player_stats_cached(season: str) -> pd.DataFrame:
     return get_league_player_stats(season)
 
@@ -440,12 +450,12 @@ def get_team_estimated_metrics(season: str, *, force: bool = False) -> pd.DataFr
     return _read_or_fetch(path, fetch, force=force)
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_team_estimated_metrics_cached(season: str) -> pd.DataFrame:
     return get_team_estimated_metrics(season)
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_standings(season: str) -> pd.DataFrame:
     """Current league standings from LeagueStandingsV3. Disk-cached with same-day freshness."""
     path = HIST_DIR / f"standings_{season.replace('-', '_')}.parquet"
@@ -481,19 +491,19 @@ def get_standings(season: str) -> pd.DataFrame:
 
 # ── Team & Player Metadata ─────────────────────────────────────────────────────
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_all_teams() -> pd.DataFrame:
     """All 30 NBA teams (static, from nba_api.stats.static)."""
     return pd.DataFrame(nba_teams.get_teams())
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_all_active_players() -> pd.DataFrame:
     """All currently active NBA players (static)."""
     return pd.DataFrame(nba_players.get_active_players())
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_team_roster(team_id: int, season: str) -> pd.DataFrame:
     """Current roster for a team."""
     try:
@@ -504,7 +514,7 @@ def get_team_roster(team_id: int, season: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_team_info(team_id: int) -> dict:
     """Team info (city, conference, division, arena)."""
     try:
@@ -518,7 +528,7 @@ def get_team_info(team_id: int) -> dict:
 
 # ── ESPN Injury Report ─────────────────────────────────────────────────────────
 
-@st.cache_data(ttl=900)
+@cache_data(ttl=900)
 def get_injury_report() -> pd.DataFrame:
     """
     Current NBA injury data from ESPN's public JSON API.
@@ -592,7 +602,7 @@ def snapshot_injury_report() -> int:
 
 # ── Odds Data (The Odds API) ───────────────────────────────────────────────────
 
-@st.cache_data(ttl=1800)
+@cache_data(ttl=1800)
 def get_nba_odds(api_key: str) -> pd.DataFrame:
     """
     NBA moneyline, spread, and totals from The Odds API using DraftKings.
@@ -709,7 +719,7 @@ BOOK_LABELS = {
 }
 
 
-@st.cache_data(ttl=300)
+@cache_data(ttl=300)
 def get_multi_book_odds() -> list[dict]:
     """
     Fetch live NBA odds from all major sportsbooks via sbrscrape.
@@ -911,7 +921,7 @@ def _ext_path(name: str) -> Path:
     return HIST_DIR / name
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_nbastuffer_teamstats(season: str, split: str = "regular") -> pd.DataFrame:
     """
     Advanced team stats from nbastuffer.com for a given season.
@@ -930,7 +940,7 @@ def get_nbastuffer_teamstats(season: str, split: str = "regular") -> pd.DataFram
     return pd.DataFrame()
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_nbastuffer_playerstats(season: str) -> pd.DataFrame:
     """
     Advanced player stats from nbastuffer.com for a given season.
@@ -944,7 +954,7 @@ def get_nbastuffer_playerstats(season: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_nbastuffer_refstats(season: str) -> pd.DataFrame:
     """
     Season-aggregate referee stats from nbastuffer.com.
@@ -961,7 +971,7 @@ def get_nbastuffer_refstats(season: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_nbastuffer_restdays(season: str) -> pd.DataFrame:
     """
     Team W%/AED by rest-day type from nbastuffer.com.
@@ -978,7 +988,7 @@ def get_nbastuffer_restdays(season: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_databallr_shotquality(season: str | None = None) -> pd.DataFrame:
     """
     Shot quality metrics from databallr.com.
@@ -992,7 +1002,7 @@ def get_databallr_shotquality(season: str | None = None) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data(ttl=86400)
+@cache_data(ttl=86400)
 def get_databallr_teams(season: str | None = None) -> pd.DataFrame:
     """
     Team metrics from databallr.com (current season; no historical support).
@@ -1006,7 +1016,7 @@ def get_databallr_teams(season: str | None = None) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data(ttl=900)
+@cache_data(ttl=900)
 def get_today_referee_assignments() -> pd.DataFrame:
     """
     Today's referee crew assignments (scraped from official.nba.com).
@@ -1091,7 +1101,7 @@ def run_and_cache_predictions(date_str: str | None = None) -> pd.DataFrame:
     return df
 
 
-@st.cache_data(ttl=3600)
+@cache_data(ttl=3600)
 def get_today_predictions(game_date_mmddyyyy: str | None = None) -> pd.DataFrame:
     """
     Return today's (or a given date's) game predictions, reading from disk cache

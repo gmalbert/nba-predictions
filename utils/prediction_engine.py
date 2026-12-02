@@ -324,6 +324,17 @@ def predict_total_points(
 
 # ── Player Prop Predictions ────────────────────────────────────────────────────
 
+def player_prop_distribution(values, *, is_home=1, pace=100.0, is_b2b=0, opp_def_rating=110.0):
+    """Return the normal model parameters for a nonempty chronological stat series."""
+    recent = values[-10:]
+    sigma = max(float(np.std(values[-20:])), 0.5)
+    home_factor = 1.02 if is_home else 0.98
+    pace_factor = 0.90 + 0.10 * (pace / 100.0)
+    b2b_factor = 0.94 if is_b2b else 1.0
+    def_factor = 1.0 + (110.0 - opp_def_rating) * 0.003
+    return float(np.mean(recent)) * home_factor * pace_factor * b2b_factor * def_factor, sigma
+
+
 def predict_player_prop(
     player_id: int,
     stat_cat: str,
@@ -363,19 +374,10 @@ def predict_player_prop(
     if len(values) == 0:
         return {"error": "No valid stat values found"}
 
-    # Weighted recency: last 10 games for mean, full log for std
-    recent = values[-10:] if len(values) >= 10 else values
-    mu_raw = float(np.mean(recent))
-    sigma  = float(np.std(values[-20:] if len(values) >= 20 else values))
-    sigma  = max(sigma, 0.5)  # floor prevents zero std
-
-    # Contextual adjustments
-    home_factor  = 1.02 if is_home else 0.98
-    pace_factor  = 0.90 + 0.10 * (pace / 100.0)   # neutral = 1.0 at pace 100
-    b2b_factor   = 0.94 if is_b2b else 1.0
-    def_factor   = 1.0 + (110.0 - opp_def_rating) * 0.003  # better opp def → lower output
-
-    mu_adj = mu_raw * home_factor * pace_factor * b2b_factor * def_factor
+    recent = values[-10:]
+    mu_adj, sigma = player_prop_distribution(
+        values, is_home=is_home, pace=pace, is_b2b=is_b2b, opp_def_rating=opp_def_rating,
+    )
 
     # P(over)
     p_over = float(1.0 - stats.norm.cdf(line, loc=mu_adj, scale=sigma))

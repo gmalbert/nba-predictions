@@ -9,7 +9,6 @@ Use Python 3.13 and Node.js 22 or newer. These commands build and preview the si
 ```sh
 python -m pip install -r requirements-site.txt
 npm ci
-npm run runtime:build
 npm run data:build
 npm run build
 npm run preview
@@ -17,14 +16,14 @@ npm run preview
 
 `npm run data:build -- --refresh` also requests current and missing data from the upstream providers. It keeps downloaded data in `.site-cache` for future builds. The regular build uses only the available caches, so an absent date, player, or season can show the page's original empty-data message.
 
-The static site uses the React frontend shipped with Streamlit 1.61.1. The same frontend renders the navigation, toolbar, widgets, tables, and Plotly charts in both builds. A browser worker runs the original page scripts against the published snapshots. The snapshot exporter runs the Python models during the build, and Cloudflare Pages serves the finished files without a server process or a browser API key.
+The interface is built with React and Vite. Cloudflare Pages serves the app and its data snapshots. Python runs during the snapshot build to generate game predictions, totals, player prop model parameters, and model evaluation reports. The browser requests the snapshots needed for the current page and loads Plotly when a chart approaches the viewport. The legacy Streamlit app remains available for reference with `streamlit run predictions.py`.
 
-`python scripts/verify_static_ui.py` compares the production bundle with Streamlit in Chromium using the same data. Install Playwright and its Chromium browser to run the comparison.
+`npm run verify:ui` checks the production bundle in Chromium, including deep links, page controls, and asset requests. Run `npx playwright install chromium` to install the test browser.
 
 ### Cloudflare Pages
 
 1. Connect a Cloudflare Pages project to the GitHub repository with `main` as its production branch and `dist` as its output directory. Set `SKIP_DEPENDENCY_INSTALL=true`, `PYTHON_VERSION=3.13.3`, `NODE_VERSION=22`, `OMP_NUM_THREADS=2`, and `OPENBLAS_NUM_THREADS=2` in its production build environment.
-2. Set the build command to `npm run build:pages`. This installs the Python and Node dependencies, prepares the browser runtime, refreshes the data snapshots, and builds `dist`.
+2. Set the build command to `npm run build:pages`. This installs the Python and Node dependencies, refreshes the data snapshots, and builds `dist`.
 3. Create a Pages deploy hook for `main` and store its URL in the GitHub Actions secret `CLOUDFLARE_PAGES_DEPLOY_HOOK`. Set `CLOUDFLARE_PAGES_URL` to the production URL. Use the workflow to trigger production builds and disable automatic branch deployments in the Pages project to avoid duplicate builds.
 4. **Static NBA site on Cloudflare Pages** requests and verifies a deployment every two hours from October 15 through June 30, after the nightly NBA pipeline succeeds, and when the site source changes on `main`. It can also run on demand from `main`.
 
@@ -33,7 +32,7 @@ Keep the project on its default SPA routing so bookmarked routes such as `/Game_
 ## Features
 
 - **Game Predictions**: Win probabilities, predicted spreads & totals for every NBA game
-- **Pick 6 Analysis**: Player prop modeling with over/under probabilities and entry building tools
+- **Pick 6 Analysis**: Player prop modeling, custom line comparisons, and player leaderboards
 - **Team Stats**: Interactive team dashboards with rolling averages, rankings, and comparisons
 - **Player Stats**: Individual player analysis, game logs, splits, and trend charts
 - **Model Performance**: Accuracy tracking, calibration plots, and backtesting results
@@ -50,7 +49,7 @@ Keep the project on its default SPA routing so bookmarked routes such as `/Game_
 
 | Category | Tools |
 |----------|-------|
-| **App Framework** | Streamlit 1.61.1 React frontend on Cloudflare Pages |
+| **App Framework** | React and Vite on Cloudflare Pages |
 | **Data** | nba_api, BeautifulSoup4, requests |
 | **Analysis** | pandas, NumPy, SciPy, statsmodels |
 | **ML Models** | scikit-learn, XGBoost, LightGBM |

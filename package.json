@@ -4,13 +4,19 @@
   "type": "module",
   "scripts": {
     "data:build": "python scripts/export_site_data.py",
-    "runtime:build": "python scripts/prepare_browser_runtime.py",
     "dev": "vite",
     "build": "vite build",
-    "build:pages": "python -m pip install -r requirements-site.txt && npm ci && npm run runtime:build && npm run data:build -- --refresh && npm run build",
-    "preview": "vite preview"
+    "build:pages": "python -m pip install -r requirements-site.txt && npm ci && npm run data:build -- --refresh && npm run build",
+    "preview": "vite preview",
+    "verify:ui": "node scripts/verify_static_ui.mjs"
   },
   "devDependencies": {
-    "vite": "^7.3.1"
+    "vite": "^7.3.1",
+    "playwright": "1.65.1"
+  },
+  "dependencies": {
+    "plotly.js-dist-min": "4.1.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }
