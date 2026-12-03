@@ -13,7 +13,6 @@ import sys
 from tempfile import TemporaryDirectory
 from time import sleep
 from unittest.mock import patch
-from zipfile import ZIP_DEFLATED, ZipFile
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -25,6 +24,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts/site")]
 
 from utils import data_fetcher as nba, feature_engine, model_utils, prediction_engine
 from nba_api.stats.endpoints import leaguegamelog, scheduleleaguev2
+import cached_nba
 import ui
 
 
@@ -98,11 +98,12 @@ def load_league_player_logs(season, refresh):
     return season_cache(path, fetch, refresh)
 
 
-def export_seasons(refresh, active_ids):
+def export_seasons(refresh, active_ids, teams, provenance):
     team_logs = {}
     for season in SEASONS:
         print(f"Exporting {season} stats", flush=True)
         tag = season.replace("-", "_")
+        ratings = nba.get_nbastuffer_teamstats(season)
         sources = [
             ("team-logs", f"league_gamelog_{tag}_Regular_Season", nba.get_league_game_log),
             ("team-stats", f"league_teamstats_{tag}_Regular_Season", nba.get_league_team_stats),
@@ -112,19 +113,40 @@ def export_seasons(refresh, active_ids):
         for group, stem, fetch in sources:
             path = HISTORY / f"{stem}.parquet"
             frame = season_cache(path, lambda: fetch(season), refresh and (season == SEASON or not path.exists()))
-            save_frame(f"{group}/{season}.json", frame)
+            asset = f"{group}/{season}.json"
+            if group == "team-logs":
+                if frame.empty:
+                    frame = read_parquet(HISTORY / f"espn_gamelog_{tag}.parquet")
+                if not frame.empty and frame["GAME_ID"].astype(str).str.startswith("espn:").all():
+                    frame = cached_nba.team_results(frame, teams)
+                    provenance[asset] = "ESPN cached box scores"
+            if frame.empty and group == "team-stats" and f"team-logs/{season}.json" in provenance:
+                frame = cached_nba.team_statistics(team_logs[season])
+                if not frame.empty:
+                    provenance[asset] = "Calculated from cached ESPN box scores"
+            if frame.empty and group == "team-metrics":
+                frame = cached_nba.advanced_ratings(ratings, teams)
+                if not frame.empty:
+                    provenance[asset] = "Cached nbastuffer efficiency ratings"
+            save_frame(asset, frame)
             if group == "team-logs":
                 team_logs[season] = frame
 
         path = HISTORY / f"standings_{tag}.parquet"
         standings = (nba.get_standings(season) if refresh and (season == SEASON or not path.exists())
                      else read_parquet(path).drop(columns=["FETCH_DATE"], errors="ignore"))
-        save_frame(f"standings/{season}.json", standings)
+        asset = f"standings/{season}.json"
+        if standings.empty and f"team-logs/{season}.json" in provenance:
+            standings = cached_nba.standings_from_results(team_logs[season], teams, ratings)
+            if not standings.empty:
+                provenance[asset] = "Calculated from cached ESPN results, with conference and division assignments from nbastuffer"
+        save_frame(asset, standings)
         save_frame(f"nbastuffer-players/{season}.json", nba.get_nbastuffer_playerstats(season))
         save_frame(f"nbastuffer-officials/{season}.json", nba.get_nbastuffer_refstats(season))
         officials = nba.build_ref_lookup(season)
         write(f"officials/{season}.json", json.loads(pd.DataFrame(officials).to_json()))
-        for split in ("regular", "home", "road", "last5"):
+        save_frame(f"nbastuffer-teams/{season}/regular.json", ratings)
+        for split in ("home", "road", "last5"):
             save_frame(f"nbastuffer-teams/{season}/{split}.json", nba.get_nbastuffer_teamstats(season, split))
 
         players_path = HISTORY / f"league_players_gamelog_{season}.parquet"
@@ -194,8 +216,8 @@ def stats_schedule():
     return rows.dropna(subset=["GAME_DATE"]).loc[lambda frame: frame["HOME_TEAM_ID"].gt(0) & frame["VISITOR_TEAM_ID"].gt(0)]
 
 
-def export_games(team_logs, refresh):
-    schedule = historical_schedule(team_logs)
+def export_games(team_logs, refresh, *, score_schedule=True):
+    schedule = historical_schedule(team_logs) if score_schedule else pd.DataFrame()
     schedule_path = HISTORY / "static_schedule_latest.parquet"
     upcoming = read_parquet(schedule_path)
     if refresh:
@@ -208,7 +230,7 @@ def export_games(team_logs, refresh):
         header, _ = nba.get_today_scoreboard(DAY.strftime("%m/%d/%Y"))
         if not header.empty:
             upcoming = pd.concat([upcoming, header.assign(GAME_DATE=DAY.isoformat())], ignore_index=True)
-    if not upcoming.empty:
+    if score_schedule and not upcoming.empty:
         schedule = pd.concat([schedule, upcoming]).drop_duplicates("GAME_ID", keep="last")
 
     predictions_by_day = {}
@@ -226,7 +248,9 @@ def export_games(team_logs, refresh):
             populated = schedule.merge(values, left_on=pair, right_on=["home_team_id", "away_team_id"])
             populated = populated.rename(columns={"GAME_ID": "game_id", "HOME_TEAM_NAME": "home_team",
                                                   "VISITOR_TEAM_NAME": "away_team"})
-            for day, games in populated.groupby(pd.to_datetime(populated["GAME_DATE"]).dt.date):
+            populated["GAME_DATE"] = pd.to_datetime(populated["GAME_DATE"], format="mixed").dt.date
+            populated = populated.drop_duplicates(["GAME_DATE", *pair], keep="last")
+            for day, games in populated.groupby("GAME_DATE"):
                 predictions_by_day[str(day)] = games[predicted.columns].reset_index(drop=True)
 
     # A persisted prediction is the first result returned by the Streamlit app.
@@ -243,7 +267,6 @@ def export_totals(current_games, game_dates, odds):
     model = model_utils.load_totals_model()
     if model is None or current_games.empty or not game_dates:
         return
-    from snapshots import total_key
     teams = {}
     for team, log in current_games.groupby("TEAM_ID"):
         features = feature_engine.engineer_team_features(log.sort_values("GAME_DATE"))
@@ -260,7 +283,8 @@ def export_totals(current_games, game_dates, odds):
         values = [value for value in offers.values() if value is not None]
         lines = [None] + ([sum(values) / len(values)] if values else [])
         for line in lines:
-            key = total_key(game.home_team_id, game.away_team_id, line)
+            matchup = f"{int(game.home_team_id)}:{int(game.away_team_id)}"
+            key = matchup if line is None else f"{matchup}:{float(line):.8f}"
             totals[key] = prediction_engine.predict_total_points(home, away, model, line)
     write("totals.json", totals)
 
@@ -301,31 +325,26 @@ def export_model_renders():
                 write(f"model/{season}/{index}.json", ui.result()["main"])
 
 
-def copy_functions(path, names):
-    source = path.read_text(encoding="utf-8")
-    definitions = {node.name: ast.get_source_segment(source, node) for node in ast.parse(source).body
-                   if isinstance(node, ast.FunctionDef) and node.name in names}
-    return "\n\n".join(definitions[name] for name in names)
-
-
-def export_runtime():
-    files = ["predictions.py", "footer.py", "utils/feature_engine.py"]
-    files.extend(str(path.relative_to(ROOT)) for path in (ROOT / "pages").glob("[1-5]_*.py"))
-    with ZipFile(OUTPUT / "pages.zip", "w", ZIP_DEFLATED) as archive:
-        for name in files:
-            archive.write(ROOT / name, Path(name).as_posix())
-        archive.writestr("utils/__init__.py", "")
-        for name in ("browser.py", "snapshots.py", "native.py"):
-            archive.write(ROOT / "scripts/site" / name, name)
-        archive.write(ROOT / "scripts/site/native_model.py", "pages/6_Model_Performance.py")
-        archive.write(ROOT / ".streamlit/config.toml", ".streamlit/config.toml")
-        archive.write(ROOT / "data_files/logo.png", "data_files/logo.png")
-        archive.writestr("odds_math.py", copy_functions(ROOT / "utils/data_fetcher.py", (
-            "american_to_decimal", "expected_value", "kelly_criterion", "get_best_lines",
-        )))
-        archive.writestr("prediction_math.py", copy_functions(ROOT / "utils/prediction_engine.py", (
-            "win_prob_to_spread", "format_model_spread", "compare_spread", "predict_player_prop",
-        )))
+def export_prop_distributions(season, asset):
+    """Publish the parameters used to score custom Pick 6 lines in React."""
+    models = {}
+    stat_columns = feature_engine.PROP_STAT_MAP
+    for path in (OUTPUT / "players" / season).glob("*.json"):
+        game_log = pd.DataFrame(**json.loads(path.read_text(encoding="utf-8")))
+        if game_log.empty:
+            continue
+        features = feature_engine.engineer_player_features(game_log).sort_values("GAME_DATE")
+        distributions = {}
+        for stat, column in stat_columns.items():
+            if column not in features:
+                continue
+            values = features[column].dropna().to_numpy()
+            if len(values):
+                mean, std = prediction_engine.player_prop_distribution(values)
+                distributions[stat] = {"mean": mean, "std": std}
+        if distributions:
+            models[path.stem] = distributions
+    write(asset, models)
 
 
 def main(refresh):
@@ -334,7 +353,8 @@ def main(refresh):
     players = nba.get_all_active_players()
     save_frame("teams.json", teams)
     save_frame("active-players.json", players)
-    team_logs = export_seasons(refresh, set(players["id"]))
+    sources = {}
+    team_logs = export_seasons(refresh, set(players["id"]), teams, sources)
     odds_path = HISTORY / f"sportsbook-{DAY}.json"
     odds = json.loads(odds_path.read_text(encoding="utf-8")) if odds_path.exists() else []
     if refresh:
@@ -350,6 +370,10 @@ def main(refresh):
             odds = updated_odds
             odds_path.write_text(json.dumps(odds), encoding="utf-8")
             nba.snapshot_odds(odds)
+    if not odds:
+        odds = cached_nba.odds_for_date(read_parquet(HISTORY / f"odds_{SEASON.replace('-', '_')}.parquet"), DAY.isoformat())
+        if odds:
+            sources["odds.json"] = "Cached sportsbook odds"
     write("odds.json", odds)
     lines = read_parquet(ROOT / nba.ODDS_SNAPSHOTS_PATH)
     if not lines.empty:
@@ -362,14 +386,19 @@ def main(refresh):
     save_frame("referees.json", nba.get_today_referee_assignments())
     save_frame("databallr.json", nba.get_databallr_teams())
     write("eval-metrics.json", model_utils.load_eval_metrics())
-    games = export_games(team_logs, refresh)
+    games = export_games(team_logs, refresh, score_schedule=refresh or f"team-logs/{SEASON}.json" not in sources)
     export_totals(team_logs[SEASON], games, odds)
     export_model_renders()
-    export_runtime()
+    export_prop_distributions(SEASON, "prop-distributions.json")
+    archived = next((season for season in reversed(SEASONS) if season != SEASON and
+                     (OUTPUT / "players" / season).is_dir()), None)
+    if archived:
+        export_prop_distributions(archived, f"prop-distributions/{archived}.json")
     catalog = {
         "date": DAY.isoformat(), "generatedAt": datetime.now(timezone.utc).isoformat(),
         "seasons": list(SEASONS), "currentSeason": SEASON, "models": MODEL_CHOICES,
         "bookLabels": nba.BOOK_LABELS, "sportsbooks": list(nba.SBRSCRAPE_BOOKS),
+        "sources": sources,
         "files": sorted(path.relative_to(OUTPUT).as_posix() for path in OUTPUT.rglob("*.json")),
     }
     revision = ROOT / ".cloudflare-snapshot-revision"

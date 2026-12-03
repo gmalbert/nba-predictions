@@ -105,7 +105,7 @@ jobs:
           for attempt in {1..40}; do
             if curl -fsS --max-time 15 "$base/data/catalog.json" -o /tmp/nba-site-catalog.json &&
                jq -e --arg requested "$REQUESTED_AT" '.refreshRequestedAt == $requested and (.files | length > 0)' /tmp/nba-site-catalog.json >/dev/null; then
-              curl -fsS --max-time 15 "$base/Game_Predictions" | grep -q 'Betting Baseline'
+              curl -fsS --max-time 15 "$base/Game_Predictions" | grep -q 'name="application-name" content="Betting Baseline React"'
               exit $?
             fi
             sleep 30
