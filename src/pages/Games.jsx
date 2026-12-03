@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Chart, Check, DataState, DataTable, Details, Field, Filters, Metrics, Notice, PageTitle, Select, chart, colors } from '../components'
 import { Confidence, ProbabilityBar } from '../game-ui'
 import { findOdds, market, matchup, modelSpread, summary, teamKey } from '../markets'
-import { describeDate, fixed, nbaToday, number, percent, signed, useRows, useSnapshot } from '../snapshots'
+import { describeDate, fixed, latestSlate, nbaToday, number, percent, signed, useRows, useSnapshot } from '../snapshots'
 
 function Bankroll({ games, odds, labels }) {
   const [bankroll, setBankroll] = useState('1000')
@@ -117,7 +117,7 @@ function GameCard({ game, context, catalog, showOdds }) {
 }
 
 export default function Games({ catalog }) {
-  const [date, setDate] = useState(nbaToday)
+  const [date, setDate] = useState(() => latestSlate(catalog, nbaToday()))
   const [confidence, setConfidence] = useState('All')
   const [showOdds, setShowOdds] = useState(true)
   const [showInjuries, setShowInjuries] = useState(false)

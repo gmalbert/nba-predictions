@@ -47,8 +47,14 @@ async function verifyDesktop(browser) {
   const field = name => page.getByLabel(name, { exact: true })
   const tab = name => page.getByRole('tab', { name, exact: true }).click()
 
+  await page.clock.setFixedTime(new Date(`${catalog.date}T17:00:00Z`))
   await page.goto(origin)
   await heading('Explore').waitFor()
+  const today = `games/${catalog.date}.json`
+  if (files.has(today)) {
+    const count = read(`data/${today}`).data.length
+    await page.getByRole('heading', { name: new RegExp(`Today['’]s Matchups \\(${count}\\)`) }).waitFor()
+  }
   assert(!paths.some(path => path.includes('/plot-')), 'Home fetched the chart library.')
   await page.getByRole('radio', { name: 'Dark', exact: true }).check()
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
@@ -58,6 +64,7 @@ async function verifyDesktop(browser) {
   assert(await page.evaluate(() => window.printInvoked))
 
   await page.getByRole('navigation').getByRole('link', { name: 'Standings' }).click()
+  if (files.has(`standings/${catalog.currentSeason}.json`)) await table('Eastern Conference').waitFor()
   await field('Season').selectOption(season)
   await table('Eastern Conference').waitFor()
   await tab('Western Conference')
@@ -84,6 +91,7 @@ async function verifyDesktop(browser) {
   await heading('Current Injury Report').waitFor()
 
   await page.goto(origin + 'Team_Stats')
+  if (files.has(`team-stats/${catalog.currentSeason}.json`)) await table('Offense rankings').waitFor()
   await field('Season').selectOption(season)
   await table('Offense rankings').waitFor()
   await page.getByRole('radio', { name: 'Team Trends' }).check()
@@ -116,7 +124,13 @@ async function verifyDesktop(browser) {
   await page.locator('.chart-card').first().scrollIntoViewIfNeeded()
   await page.locator('.js-plotly-plot').first().waitFor()
 
-  // Use cached historical data to exercise the calculator even in an offline checkout.
+  // Check the offline preview before substituting controlled calculator inputs.
+  if (!catalog.files.some(file => file.startsWith(`players/${catalog.currentSeason}/`))) {
+    await page.goto(origin + 'Pick_6')
+    await page.getByText(/Historical analysis using/).waitFor()
+    await table('Top prop picks').waitFor()
+  }
+  // Use cached historical data with known model inputs to check both outcomes.
   await page.route('**/data/catalog.json', route => route.fulfill({ json: { ...catalog, currentSeason: season } }))
   await page.route('**/data/prop-distributions.json', route =>
     route.fulfill({ json: { 2544: { PTS: { mean: 25, std: 5 } } } }))

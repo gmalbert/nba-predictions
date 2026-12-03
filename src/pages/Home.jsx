@@ -1,7 +1,7 @@
 import { DataState, Metrics, Notice, PageTitle } from '../components'
 import { Confidence, ProbabilityBar } from '../game-ui'
 import { findOdds, market, matchup, modelSpread, summary } from '../markets'
-import { describeDate, fixed, nbaToday, percent, signed, useRows, useSnapshot } from '../snapshots'
+import { describeDate, fixed, latestSlate, nbaToday, percent, signed, useRows, useSnapshot } from '../snapshots'
 
 const destinations = [
   ['Game_Predictions', 'Game Predictions', 'Win probabilities, spreads, and matchup analysis'],
@@ -35,24 +35,27 @@ function bestBets(games, odds, totals, labels) {
 }
 
 export default function Home({ catalog }) {
-  const date = nbaToday()
+  const today = nbaToday()
+  const date = latestSlate(catalog, today)
+  const current = date === today
   const games = useRows(catalog, `games/${date}.json`)
   const { data: odds } = useSnapshot(catalog, date === catalog.date ? 'odds.json' : null)
   const { data: totals } = useSnapshot(catalog, games.rows.length ? 'totals.json' : null)
   const { data: evaluation } = useSnapshot(catalog, 'eval-metrics.json')
   const metrics = summary(games.rows).map(([label, value]) => [
-    label === 'Total Games' ? "Today's Games" : label,
+    label === 'Total Games' && current ? "Today's Games" : label,
     label === 'Avg Conviction' ? percent(value) : games.loading ? '—' : value,
   ])
   const best = bestBets(games.rows, odds ?? [], totals, catalog.bookLabels)
   return <>
     <PageTitle title="Betting Baseline">NBA Predictions · {catalog.currentSeason} · {describeDate(date)}</PageTitle>
+    {!current && <Notice>Showing the latest saved slate, from {describeDate(date)}.</Notice>}
     <div className="home-metrics">
       <Metrics items={[...metrics, ['Model Accuracy', percent(evaluation?.accuracy, 1), null, 'Ensemble accuracy on held-out games.']]} />
     </div>
-    <DataState result={games} empty={!games.rows.length && 'No games found for today.'}>
+    <DataState result={games} empty={!games.rows.length && 'This snapshot has no predictions for today.'}>
       <div className="two-column">
-        <section className="stack"><h2>Today’s Matchups ({games.rows.length})</h2>
+        <section className="stack"><h2>{current ? "Today's Matchups" : 'Saved Matchups'} ({games.rows.length})</h2>
           {games.rows.map(game => <article className="card home-matchup" key={game.game_id}>
             <div>
               <div><strong>{matchup(game)}</strong> · {modelSpread(game)}</div>
@@ -63,10 +66,10 @@ export default function Home({ catalog }) {
             </div>
           </article>)}
         </section>
-        <section className="stack"><h2>Best Bets Today</h2>
+        <section className="stack"><h2>{current ? 'Best Bets Today' : 'Saved Betting Signals'}</h2>
           {best.length ? best.map(bet => <article key={`${bet.game.game_id}-${bet.type}`} className={`card bet ${bet.className}`}>
             <small>{bet.type} · {matchup(bet.game)}</small><h3>{bet.pick}</h3><small>{bet.detail}</small>
-          </article>) : <Notice>No picks available yet. Check back when today’s lines are posted.</Notice>}
+          </article>) : <Notice>This snapshot has no picks for this slate.</Notice>}
         </section>
       </div>
     </DataState>

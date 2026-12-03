@@ -14,7 +14,7 @@ npm run build
 npm run preview
 ```
 
-`npm run data:build -- --refresh` also requests current and missing data from the upstream providers. It keeps downloaded data in `.site-cache` for future builds. The regular build uses only the available caches, so an absent date, player, or season can show the page's original empty-data message.
+`npm run data:build -- --refresh` also requests current and missing data from the upstream providers. It keeps downloaded data in `.site-cache` for future builds. The regular build publishes checked-in predictions and uses cached ESPN box scores and nbastuffer ratings when league feeds are missing. The player pages select an available season when current game logs are missing and label the displayed season.
 
 The interface is built with React and Vite. Cloudflare Pages serves the app and its data snapshots. Python runs during the snapshot build to generate game predictions, totals, player prop model parameters, and model evaluation reports. The browser requests the snapshots needed for the current page and loads Plotly when a chart approaches the viewport. The legacy Streamlit app remains available for reference with `streamlit run predictions.py`.
 

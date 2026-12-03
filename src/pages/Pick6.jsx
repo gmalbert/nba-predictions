@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { DataState, DataTable, Details, Field, Filters, Metrics, Notice, PageTitle, Range, Select, Tabs } from '../components'
 import { decorateLog, logColumns, normalOver, propColumn, propStats, rateOver, sortedPlayers } from '../player-data'
-import { byNumber, fixed, mean, number, percent, signed, useRows, useSnapshot } from '../snapshots'
+import { byNumber, fixed, hasPlayerLogs, mean, newestFirst, number, percent, signed, useRows, useSnapshot } from '../snapshots'
 
 const statLabels = { PTS: 'Points', REB: 'Rebounds', AST: 'Assists', FG3M: '3-Pointers' }
 const extras = { PTS: ['FG3M', 'FG_PCT'], REB: ['OREB', 'DREB'], AST: ['TOV', 'AST_TOV'], FG3M: ['PTS'] }
@@ -27,7 +27,7 @@ function TopPicks({ result }) {
       <Range label="Players to show" min={10} max={50} value={count} onChange={setCount} />
       <Select label="Sort By" value={sort} onChange={setSort} options={['Season Avg', 'Consistency', 'GP']} />
     </Filters>
-    <DataState result={result} empty={!result.rows.length && 'League stats are unavailable for the current season.'}>
+    <DataState result={result} empty={!result.rows.length && 'League stats are unavailable for this season.'}>
       {rows.length > 0 && <Metrics items={['Elite', 'Strong', 'Good'].map(tier =>
         [tier, rows.filter(row => row.Tier === tier.toUpperCase()).length])} />}
       <DataTable label="Top prop picks" rows={rows} empty={`No players with at least ${minGames} games.`}
@@ -74,10 +74,9 @@ function PlayerSelect({ catalog, requireQuery = false, label, footer, children }
 
 const secondary = { PTS: 'FG3M', REB: 'FG3M', AST: 'TOV', '3PM': 'PTS', PRA: 'MIN', STL: 'AST', BLK: 'REB', 'STL+BLK': 'MIN' }
 
-function PropResult({ catalog, player, stat, line, setLine }) {
-  const season = catalog.currentSeason
+function PropResult({ catalog, season, player, stat, line, setLine }) {
   const logs = useRows(catalog, `players/${season}/${player.id}.json`)
-  const params = useSnapshot(catalog, 'prop-distributions.json')
+  const params = useSnapshot(catalog, season === catalog.currentSeason ? 'prop-distributions.json' : `prop-distributions/${season}.json`)
   const games = decorateLog(logs.rows)
   const column = propColumn(stat)
   const sample = games.slice(-10)
@@ -128,18 +127,17 @@ function PropResult({ catalog, player, stat, line, setLine }) {
   </>
 }
 
-function Calculator({ catalog }) {
+function Calculator({ catalog, season }) {
   const [stat, setStat] = useState('PTS')
   const [line, setLine] = useState('20.5')
   return <><h2>DraftKings Pick 6 · Line Comparison</h2>
     <PlayerSelect catalog={catalog} requireQuery label="Search for a player" footer={
       <Select label="Stat Category" value={stat} onChange={setStat} options={propStats} />
-    }>{player => <PropResult catalog={catalog} player={player} stat={stat} line={line} setLine={setLine} />}</PlayerSelect>
+    }>{player => <PropResult catalog={catalog} season={season} player={player} stat={stat} line={line} setLine={setLine} />}</PlayerSelect>
   </>
 }
 
-function CurrentPlayer({ catalog, player }) {
-  const season = catalog.currentSeason
+function CurrentPlayer({ catalog, season, player }) {
   const logs = useRows(catalog, `players/${season}/${player.id}.json`)
   const games = decorateLog(logs.rows).reverse()
   return <DataState result={logs} empty={!games.length && `No game log data for ${player.full_name} in ${season}.`}>
@@ -151,17 +149,21 @@ function CurrentPlayer({ catalog, player }) {
 }
 
 export default function Pick6({ catalog }) {
-  const season = catalog.currentSeason
+  const seasons = newestFirst(catalog)
+  const [season, setSeason] = useState(() => seasons.find(value => hasPlayerLogs(catalog, value) &&
+    catalog.inventory.has(`player-stats/${value}.json`)) ?? catalog.currentSeason)
   const league = useRows(catalog, `player-stats/${season}.json`)
   return <>
     <PageTitle title="DraftKings Pick 6 - NBA">Compare player props with model projections or look up a player’s recent stats.</PageTitle>
+    <Filters><Select label="Season" value={season} onChange={setSeason} options={seasons} /></Filters>
+    {season !== catalog.currentSeason && <Notice>Historical analysis using {season} stats and game logs. Today’s DraftKings lines are separate.</Notice>}
     <Tabs items={[
-      ['Top Picks', <TopPicks result={league} />], ['DK Pick 6 Calculator', <Calculator catalog={catalog} />],
+      ['Top Picks', <TopPicks result={league} />], ['DK Pick 6 Calculator', <Calculator catalog={catalog} season={season} />],
       ...[['Top Scorers', 'PTS'], ['Top Rebounders', 'REB'], ['Assists Leaders', 'AST']].map(([label, stat]) =>
         [label, <Leaders result={league} stat={stat} season={season} />]),
       ['Player Search', <><h2>Search Individual Player Stats</h2>
         <PlayerSelect catalog={catalog} label="Search for a player (type to filter)">
-          {player => <CurrentPlayer catalog={catalog} player={player} />}
+          {player => <CurrentPlayer catalog={catalog} season={season} player={player} />}
         </PlayerSelect></>],
     ]} />
   </>

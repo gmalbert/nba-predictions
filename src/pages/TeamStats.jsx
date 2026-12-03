@@ -26,6 +26,7 @@ function Rankings({ catalog, season }) {
   const names = Object.fromEntries(teams.map(team => [team.id, team.full_name]))
   return <DataState result={stats} empty={!stats.rows.length && `No team stats data for ${season}.`}>
     <h2>League Rankings · {season}</h2>
+    {catalog.sources?.[`team-stats/${season}.json`] && <p className="muted">{catalog.sources[`team-stats/${season}.json`]}.</p>}
     <Tabs items={rankingGroups.map(([label, keys, ascending]) => {
       const available = keys.filter(key => key in (stats.rows[0] ?? {}))
       const sort = available[0] === keys[0] ? keys[0] : available.at(-1)
@@ -36,6 +37,7 @@ function Rankings({ catalog, season }) {
     })} />
     {estimated.error ? <Notice tone="error">{estimated.error.message}</Notice> : estimated.rows.length > 0 && <>
       <hr /><h2>Advanced Estimated Metrics</h2>
+      {catalog.sources?.[`team-metrics/${season}.json`] && <p className="muted">{catalog.sources[`team-metrics/${season}.json`]}.</p>}
       <DataTable label="Advanced estimated metrics" columns={labeled(['TEAM_NAME', 'E_OFF_RATING', 'E_DEF_RATING', 'E_NET_RATING', 'E_PACE', 'E_AST_RATIO'])}
         rows={estimated.rows.map(row => ({ ...row, TEAM_NAME: names[row.TEAM_ID] ?? row.TEAM_NAME })).sort(byNumber('E_NET_RATING'))} />
     </>}
@@ -56,6 +58,7 @@ function Trends({ catalog, season, teams, window }) {
   })
   return <>
     <h2>Rolling {window}-Game Trends · {season}</h2>
+    {catalog.sources?.[`team-logs/${season}.json`] && <p className="muted">{catalog.sources[`team-logs/${season}.json`]}.</p>}
     <Filters><Select label="Stat to Plot" value={stat} onChange={setStat} options={['PLUS_MINUS', 'PTS', 'FG3_PCT', 'AST', 'REB', 'TOV']} /></Filters>
     <DataState result={logs} empty={!teams.length ? 'Select at least one team.' : !traces.length && 'No game log data for the selected teams.'}>
       <Chart label="Team rolling trends" figure={chart(traces, { x: 'Date', y: `${stat} (${window}-game avg)`, height: 420 })} />
@@ -80,6 +83,7 @@ function Advanced({ catalog, season, teams }) {
   const bars = [...rows].sort(byNumber(metricKey)).map((row, index) =>
     series([row.name], [row[metricKey]], row.name, index, 'bar'))
   return <><h2>Advanced Metrics Comparison · {season}</h2>
+    {catalog.sources?.[`team-metrics/${season}.json`] && <p className="muted">{catalog.sources[`team-metrics/${season}.json`]}.</p>}
     <DataState result={stats} empty={!teams.length ? 'Select at least one team.' : (!rows.length || !options.length) && 'Advanced metrics unavailable.'}>
       <Chart label="Advanced metrics radar" figure={chart(radar, { height: 425 })} />
       <Filters><Select label="Bar Chart Stat" value={metricKey} onChange={setMetric} options={options} /></Filters>

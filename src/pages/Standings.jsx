@@ -5,7 +5,7 @@ import { byNumber, fixed, newestFirst, useRows } from '../snapshots'
 const columns = [
   'Team', ['WINS', 'W'], ['LOSSES', 'L'], ['WinPCT', 'Win%', v => fixed(v, 3)], ['HOME', 'Home'],
   ['ROAD', 'Away'], ['L10', 'Last 10'], ['strCurrentStreak', 'Streak'], ['PlayoffRank', 'Seed'],
-  ['ConferenceGamesBack', 'GB (Conf)'], ['DivisionGamesBack', 'GB (Div)'],
+  'Rank', ['ConferenceGamesBack', 'GB (Conf)'], ['DivisionGamesBack', 'GB (Div)'],
 ]
 
 export default function Standings({ catalog }) {
@@ -14,7 +14,8 @@ export default function Standings({ catalog }) {
   const [view, setView] = useState('Conference')
   const result = useRows(catalog, `standings/${season}.json`)
   const rows = result.rows.map(row => ({ ...row, Team: [row.TeamCity, row.TeamName].filter(Boolean).join(' ') }))
-    .sort(byNumber('PlayoffRank', true))
+    .sort(byNumber(result.rows[0]?.PlayoffRank == null ? 'Rank' : 'PlayoffRank', true))
+  const source = catalog.sources?.[`standings/${season}.json`]
   const conferences = [['East', 'Eastern Conference'], ['West', 'Western Conference']]
   const divisions = [...new Set(rows.map(row => row.Division).filter(Boolean))].sort((a, b) => {
     const conf = division => rows.find(row => row.Division === division)?.Conference ?? ''
@@ -26,6 +27,7 @@ export default function Standings({ catalog }) {
       <Select label="Season" value={season} onChange={setSeason} options={seasons} />
       <Choices label="View" value={view} onChange={setView} options={['Conference', 'Division']} />
     </Filters>
+    {source && <p className="muted">{source}.</p>}
     <DataState result={result} empty={!rows.length && `Standings unavailable for ${season}.`}>
       {view === 'Conference' ? <Tabs items={conferences.map(([value, label]) => [label,
         <DataTable label={label} rows={rows.filter(row => !row.Conference || row.Conference.includes(value))} columns={columns} />])} />

@@ -44,7 +44,10 @@ export function useRows(catalog, name) {
 const nbaCalendar = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
 })
-export const nbaToday = () => nbaCalendar.format(new Date())
+export function nbaToday() {
+  const parts = Object.fromEntries(nbaCalendar.formatToParts(new Date()).map(({ type, value }) => [type, value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
 export const describeDate = date => new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC', dateStyle: 'full',
 }).format(new Date(`${date}T00:00:00Z`))
@@ -54,6 +57,12 @@ export function dayOf(date) {
   return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10)
 }
 export const newestFirst = catalog => [...catalog.seasons].reverse()
+export const hasPlayerLogs = (catalog, season) => catalog.files.some(name => name.startsWith(`players/${season}/`))
+export function latestSlate(catalog, today) {
+  const dates = catalog.files.filter(name => /^games\/\d{4}-\d{2}-\d{2}\.json$/.test(name))
+    .map(name => name.slice(6, -5))
+  return dates.filter(date => date <= today).sort().at(-1) ?? today
+}
 
 export function number(value) {
   return value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null

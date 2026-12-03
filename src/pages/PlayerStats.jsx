@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Chart, Check, DataState, DataTable, Field, Filters, Metrics, Notice, PageTitle, Range, Select, Tabs, chart, series } from '../components'
 import { decorateLog, logColumns, rateOver, sortedPlayers, summaryStats } from '../player-data'
-import { byNumber, fixed, mean, newestFirst, number, percent, signed, std, useRows } from '../snapshots'
+import { byNumber, fixed, hasPlayerLogs, mean, newestFirst, number, percent, signed, std, useRows } from '../snapshots'
 
 const gameCounts = { 'Last 5': 5, 'Last 10': 10, 'Last 20': 20, 'Full Season': undefined }
 const referenceLine = average => average == null ? [] : [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: average,
@@ -97,7 +97,7 @@ function Comparison({ catalog, season, player, other, games }) {
 
 export default function PlayerStats({ catalog }) {
   const seasons = newestFirst(catalog)
-  const [season, setSeason] = useState(seasons[0])
+  const [season, setSeason] = useState(() => seasons.find(value => hasPlayerLogs(catalog, value)) ?? seasons[0])
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
   const [length, setLength] = useState('Last 5')
@@ -105,7 +105,8 @@ export default function PlayerStats({ catalog }) {
   const [comparison, setComparison] = useState('')
   const players = useRows(catalog, 'active-players.json')
   const matching = sortedPlayers(players.rows, query)
-  const player = matching.find(row => String(row.id) === selected) ?? matching[0]
+  const player = matching.find(row => String(row.id) === selected) ??
+    matching.find(row => catalog.inventory.has(`players/${season}/${row.id}.json`)) ?? matching[0]
   const others = sortedPlayers(players.rows).filter(row => row.id !== player?.id)
   const other = others.find(row => String(row.id) === comparison) ?? others[0]
   const result = useRows(catalog, player ? `players/${season}/${player.id}.json` : null)
@@ -121,6 +122,8 @@ export default function PlayerStats({ catalog }) {
       <Check label="Compare Players" value={compare} onChange={setCompare} />
       {compare && <Select label="Compare With" value={other?.id ?? ''} onChange={setComparison} options={playerOptions(others)} />}
     </Filters>
+    {season !== catalog.currentSeason && !hasPlayerLogs(catalog, catalog.currentSeason) &&
+      <Notice>Showing {season} game logs. The local snapshot has no game logs for {catalog.currentSeason}.</Notice>}
     <DataState result={{ loading: players.loading || result.loading, error: players.error || result.error }}
       empty={!player ? 'No matching player.' : !games.length && `No game log data for ${player.full_name} in ${season}.`}>
       {player && games.length > 0 && <>
