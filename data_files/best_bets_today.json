@@ -1,42 +1,12 @@
 {
   "meta": {
     "sport": "NBA",
-    "generated_at": "2026-12-08T21:42:56.392515+00:00",
+    "generated_at": "2026-12-10T00:30:23.648787+00:00",
     "model_version": "1.0.0",
     "season": "2026-27",
-    "status": "ok",
-    "tier_definition": "edge-v1"
+    "status": "no_picks",
+    "tier_definition": "edge-v1",
+    "notes": "No NBA games in prediction artifact for 2026-12-09"
   },
-  "bets": [
-    {
-      "game_date": "2026-12-08",
-      "game_time": null,
-      "game": "Boston Celtics @ Atlanta Hawks",
-      "home_team": "Atlanta Hawks",
-      "away_team": "Boston Celtics",
-      "bet_type": "Moneyline",
-      "pick": "Atlanta Hawks",
-      "confidence": 0.53,
-      "edge": null,
-      "tier": "Standard",
-      "odds": null,
-      "line": null,
-      "notes": null
-    },
-    {
-      "game_date": "2026-12-08",
-      "game_time": null,
-      "game": "San Antonio Spurs @ Memphis Grizzlies",
-      "home_team": "Memphis Grizzlies",
-      "away_team": "San Antonio Spurs",
-      "bet_type": "Moneyline",
-      "pick": "San Antonio Spurs",
-      "confidence": 0.61,
-      "edge": null,
-      "tier": "Standard",
-      "odds": null,
-      "line": null,
-      "notes": null
-    }
-  ]
+  "bets": []
 }
