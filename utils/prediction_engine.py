@@ -235,6 +235,8 @@ def predict_today_games(
 
         results.append({
             "game_id":          game_id,
+            "game_time_utc":    game.get("GAME_TIME_UTC"),
+            "event_status_id":  game.get("GAME_STATUS_ID"),
             "home_team":        home_name or home_abbr,
             "away_team":        away_name or away_abbr,
             "home_team_id":     home_id,
