@@ -142,6 +142,7 @@ def _nba_live_scoreboard(game_date: str) -> tuple[pd.DataFrame, pd.DataFrame]:
             "VISITOR_TEAM_NAME": f"{away['teamCity']} {away['teamName']}",
             "GAME_STATUS_TEXT": game["gameStatusText"],
             "GAME_STATUS_ID": game["gameStatus"],
+            "GAME_TIME_UTC": game.get("gameTimeUTC"),
         })
     return pd.DataFrame(rows), pd.DataFrame()
 
@@ -184,6 +185,7 @@ def _espn_scoreboard(game_date: str) -> tuple[pd.DataFrame, pd.DataFrame]:
             "VISITOR_TEAM_NAME": away["full_name"],
             "GAME_STATUS_TEXT": status["detail"],
             "GAME_STATUS_ID": {"pre": 1, "in": 2, "post": 3}[status["state"]],
+            "GAME_TIME_UTC": game.get("date"),
         })
     return pd.DataFrame(rows), pd.DataFrame()
 
@@ -238,6 +240,7 @@ def get_today_scoreboard(game_date: str | None = None, *, strict: bool = False) 
                 "VISITOR_TEAM_NAME":          tricode_to_name.get(away_abbr, away_abbr),
                 "GAME_STATUS_TEXT":           g.get("gameStatusText", ""),
                 "GAME_STATUS_ID":             g.get("gameStatus", 1),
+                "GAME_TIME_UTC":              g.get("gameTimeUTC"),
             })
 
         return pd.DataFrame(rows), pd.DataFrame()
