@@ -16,7 +16,15 @@ _ET = ZoneInfo("America/New_York")
 OUT_PATH = Path("data_files/best_bets_today.json")
 
 
-def _write(bets: list, notes: str = "", *, status: str | None = None) -> None:
+def _write(
+    bets: list,
+    notes: str = "",
+    *,
+    status: str | None = None,
+    research_forecasts: list | None = None,
+    withheld_count: int = 0,
+) -> None:
+    research_forecasts = research_forecasts or []
     today = datetime.now(tz=_ET).date()
     start_year = today.year if today.month >= 10 else today.year - 1
     payload: dict = {
@@ -27,8 +35,11 @@ def _write(bets: list, notes: str = "", *, status: str | None = None) -> None:
             "season": f"{start_year}-{str(start_year + 1)[-2:]}",
             "status": status or ("ok" if bets else "no_picks"),
             "tier_definition": "edge-v1",
+            "research_forecast_count": len(research_forecasts),
+            "withheld_event_count": withheld_count,
         },
         "bets": bets,
+        "research_forecasts": research_forecasts,
     }
     if notes:
         payload["meta"]["notes"] = notes
@@ -36,7 +47,7 @@ def _write(bets: list, notes: str = "", *, status: str | None = None) -> None:
     temporary = OUT_PATH.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     temporary.replace(OUT_PATH)
-    print(f"[{SPORT}] Wrote {len(bets)} bets -> {OUT_PATH}")
+    print(f"[{SPORT}] Wrote {len(bets)} priced bets and {len(research_forecasts)} research forecasts -> {OUT_PATH}")
 
 
 def _safe_float(val) -> float | None:
@@ -113,10 +124,33 @@ def main() -> int:
         return 1
 
     bets = []
+    research_forecasts = []
+    withheld_count = 0
+    now_utc = datetime.now(timezone.utc)
     for _, row in df.iterrows():
         home = str(row.get("home_team", ""))
         away = str(row.get("away_team", ""))
         game = f"{away} @ {home}"
+        event_id = str(row.get("game_id", "") or "").strip()
+        start_utc = pd.to_datetime(row.get("game_time_utc"), utc=True, errors="coerce")
+        status_id = _safe_float(row.get("event_status_id"))
+        if not event_id or pd.isna(start_utc) or status_id is None:
+            research_forecasts.append({
+                "game_date": str(today), "game": game, "home_team": home, "away_team": away,
+                "event_id": event_id or None,
+                "scheduled_start_utc": None if pd.isna(start_utc) else start_utc.isoformat(),
+                "reason": "event_identity_or_schedule_unverified",
+            })
+            continue
+        event = {
+            "event_id": event_id,
+            "scheduled_start": start_utc.isoformat(),
+            "game_time": start_utc.isoformat(),
+            "event_status_id": int(status_id),
+        }
+        if int(status_id) != 1 or start_utc.to_pydatetime() <= now_utc:
+            withheld_count += 1
+            continue
 
         conf = _safe_float(row.get("home_win_prob", row.get("win_probability", row.get("confidence"))))
         edge = _safe_float(row.get("edge"))
@@ -127,12 +161,23 @@ def main() -> int:
             conf = conf if select_home else 1 - conf
             edge = abs(edge) if edge is not None else None
         if conf is None or not 0 <= conf <= 1:
+            research_forecasts.append({
+                "game_date": str(today), "game": game, "home_team": home, "away_team": away,
+                **event, "reason": "invalid_probability",
+            })
             continue
 
-        # Skip low-edge or low-confidence rows
-        if edge is not None and edge < 0.01:
+        # Missing prices, edge, or quote time keep a forecast out of playable bets.
+        odds_timestamp = pd.to_datetime(row.get("odds_timestamp_utc"), utc=True, errors="coerce")
+        odds_value = _safe_float(row.get("odds"))
+        if edge is None or odds_value is None or pd.isna(odds_timestamp):
+            research_forecasts.append({
+                "game_date": str(today), "game": game, "home_team": home, "away_team": away,
+                "pick": str(row.get("pick", row.get("predicted_winner", home if select_home else away))),
+                "confidence": conf, **event, "reason": "missing_price_edge_or_quote_timestamp",
+            })
             continue
-        if conf is not None and conf < 0.52:
+        if edge < 0.01 or conf < 0.52:
             continue
 
         edge = round(edge, 4) if edge is not None else None
@@ -146,6 +191,7 @@ def main() -> int:
         pick = str(row.get("pick", row.get("predicted_winner", home if select_home else away)))
 
         bet: dict = {
+            **event,
             "game_date": str(today),
             "game_time": str(row["game_time"]) if pd.notna(row.get("game_time")) else None,
             "game": game,
@@ -156,13 +202,22 @@ def main() -> int:
             "confidence": conf,
             "edge": edge,
             "tier": tier,
-            "odds": int(row["odds"]) if "odds" in row and _safe_float(row.get("odds")) is not None else None,
+            "odds": odds_value,
+            "quote_observed_at": odds_timestamp.isoformat(),
             "line": _safe_float(row.get("line")),
             "notes": str(row.get("notes", "")) or None,
         }
         bets.append(bet)
 
-    _write(bets, "" if bets else f"No qualifying NBA picks for {today}")
+    notes = "" if bets else f"No qualifying priced NBA picks for {today}"
+    if research_forecasts:
+        notes += f"; {len(research_forecasts)} unpriced or unverified forecasts retained as research-only"
+    if withheld_count:
+        notes += f"; {withheld_count} started or non-scheduled events withheld"
+    _write(
+        bets, notes, status="ok" if bets else "no_picks",
+        research_forecasts=research_forecasts, withheld_count=withheld_count,
+    )
     return 0
 
 

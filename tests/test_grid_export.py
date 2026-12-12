@@ -62,19 +62,37 @@ class GridExportTests(unittest.TestCase):
         self.assertEqual(self.payload()["bets"], [])
 
     def test_away_value_pick_uses_away_probability_and_positive_edge(self):
-        self.save(pd.DataFrame([{"home_team": "Home", "away_team": "Away", "home_win_prob": .35, "edge": -.04, "confidence": "Low", "predicted_spread": -8}]))
+        self.save(pd.DataFrame([{
+            "game_id": "0022600001", "game_time_utc": "2026-10-24T19:00:00Z", "event_status_id": 1,
+            "home_team": "Home", "away_team": "Away", "home_win_prob": .35, "edge": -.04,
+            "confidence": "Low", "predicted_spread": -8, "odds": -110,
+            "odds_timestamp_utc": "2026-10-24T15:00:00Z",
+        }]))
         self.assertEqual(exporter.main(), 0)
         bet = self.payload()["bets"][0]
         self.assertEqual((bet["pick"], bet["confidence"], bet["edge"], bet["tier"]), ("Away", .65, .04, "Strong"))
         self.assertIsNone(bet["line"])
 
-    def test_nonfinite_fields_are_json_null_and_unpriced_picks_are_standard(self):
-        self.save(pd.DataFrame([{"home_team": "Home", "away_team": "Away", "home_win_prob": .7, "edge": float("nan"), "odds": float("inf")}]))
+    def test_unpriced_forecasts_are_research_only(self):
+        self.save(pd.DataFrame([{
+            "game_id": "0022600002", "game_time_utc": "2026-10-24T19:00:00Z", "event_status_id": 1,
+            "home_team": "Home", "away_team": "Away", "home_win_prob": .7,
+            "edge": float("nan"), "odds": float("inf"),
+        }]))
         self.assertEqual(exporter.main(), 0)
-        bet = self.payload()["bets"][0]
-        self.assertIsNone(bet["edge"])
-        self.assertIsNone(bet["odds"])
-        self.assertEqual(bet["tier"], "Standard")
+        self.assertEqual(self.payload()["bets"], [])
+        self.assertEqual(self.payload()["meta"]["research_forecast_count"], 1)
+        self.assertEqual(self.payload()["research_forecasts"][0]["reason"], "missing_price_edge_or_quote_timestamp")
+
+    def test_expired_event_is_withheld(self):
+        self.save(pd.DataFrame([{
+            "game_id": "0022600003", "game_time_utc": "2026-10-24T15:00:00Z", "event_status_id": 1,
+            "home_team": "Home", "away_team": "Away", "home_win_prob": .7,
+            "edge": .04, "odds": 110, "odds_timestamp_utc": "2026-10-24T14:00:00Z",
+        }]))
+        self.assertEqual(exporter.main(), 0)
+        self.assertEqual(self.payload()["bets"], [])
+        self.assertEqual(self.payload()["meta"]["withheld_event_count"], 1)
 
     def test_corrupt_parquet_is_failure(self):
         path = self.root / "data_files/historical/predictions_2026-10-24.parquet"
