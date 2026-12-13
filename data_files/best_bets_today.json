@@ -1,25 +1,55 @@
 {
   "meta": {
     "sport": "NBA",
-    "generated_at": "2026-12-12T03:01:07.425707+00:00",
+    "generated_at": "2026-12-13T01:43:01.576797+00:00",
     "model_version": "1.0.0",
     "season": "2026-27",
     "status": "no_picks",
     "tier_definition": "edge-v1",
-    "research_forecast_count": 1,
-    "withheld_event_count": 0,
-    "notes": "No qualifying priced NBA picks for 2026-12-11; 1 unpriced or unverified forecasts retained as research-only"
+    "research_forecast_count": 3,
+    "withheld_event_count": 5,
+    "notes": "No qualifying priced NBA picks for 2026-12-12; 3 unpriced or unverified forecasts retained as research-only; 5 started or non-scheduled events withheld"
   },
   "bets": [],
   "research_forecasts": [
     {
-      "game_date": "2026-12-11",
-      "game": "San Antonio Spurs @ Boston Celtics",
-      "home_team": "Boston Celtics",
-      "away_team": "San Antonio Spurs",
-      "event_id": "0062600001",
-      "scheduled_start_utc": null,
-      "reason": "event_identity_or_schedule_unverified"
+      "game_date": "2026-12-12",
+      "game": "Minnesota Timberwolves @ Phoenix Suns",
+      "home_team": "Phoenix Suns",
+      "away_team": "Minnesota Timberwolves",
+      "pick": "Phoenix Suns",
+      "confidence": 0.544,
+      "event_id": "0022600346",
+      "scheduled_start": "2026-12-13T02:00:00+00:00",
+      "game_time": "2026-12-13T02:00:00+00:00",
+      "event_status_id": 1,
+      "reason": "missing_price_edge_or_quote_timestamp"
+    },
+    {
+      "game_date": "2026-12-12",
+      "game": "Denver Nuggets @ Utah Jazz",
+      "home_team": "Utah Jazz",
+      "away_team": "Denver Nuggets",
+      "pick": "Denver Nuggets",
+      "confidence": 0.647,
+      "event_id": "0022600347",
+      "scheduled_start": "2026-12-13T02:30:00+00:00",
+      "game_time": "2026-12-13T02:30:00+00:00",
+      "event_status_id": 1,
+      "reason": "missing_price_edge_or_quote_timestamp"
+    },
+    {
+      "game_date": "2026-12-12",
+      "game": "Atlanta Hawks @ Portland Trail Blazers",
+      "home_team": "Portland Trail Blazers",
+      "away_team": "Atlanta Hawks",
+      "pick": "Portland Trail Blazers",
+      "confidence": 0.599,
+      "event_id": "0022600348",
+      "scheduled_start": "2026-12-13T03:00:00+00:00",
+      "game_time": "2026-12-13T03:00:00+00:00",
+      "event_status_id": 1,
+      "reason": "missing_price_edge_or_quote_timestamp"
     }
   ]
 }
