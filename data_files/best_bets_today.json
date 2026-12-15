@@ -1,27 +1,40 @@
 {
   "meta": {
     "sport": "NBA",
-    "generated_at": "2026-12-14T01:30:47.253107+00:00",
+    "generated_at": "2026-12-15T07:15:11.842065+00:00",
     "model_version": "1.0.0",
     "season": "2026-27",
     "status": "no_picks",
     "tier_definition": "edge-v1",
-    "research_forecast_count": 1,
-    "withheld_event_count": 5,
-    "notes": "No qualifying priced NBA picks for 2026-12-13; 1 unpriced or unverified forecasts retained as research-only; 5 started or non-scheduled events withheld"
+    "research_forecast_count": 2,
+    "withheld_event_count": 0,
+    "notes": "No qualifying priced NBA picks for 2026-12-15; 2 unpriced or unverified forecasts retained as research-only"
   },
   "bets": [],
   "research_forecasts": [
     {
-      "game_date": "2026-12-13",
-      "game": "New Orleans Pelicans @ Sacramento Kings",
-      "home_team": "Sacramento Kings",
-      "away_team": "New Orleans Pelicans",
-      "pick": "New Orleans Pelicans",
-      "confidence": 0.74,
-      "event_id": "0022600354",
-      "scheduled_start": "2026-12-14T02:00:00+00:00",
-      "game_time": "2026-12-14T02:00:00+00:00",
+      "game_date": "2026-12-15",
+      "game": "San Antonio Spurs @ Cleveland Cavaliers",
+      "home_team": "Cleveland Cavaliers",
+      "away_team": "San Antonio Spurs",
+      "pick": "San Antonio Spurs",
+      "confidence": 0.704,
+      "event_id": "espn:401910115",
+      "scheduled_start": "2026-12-16T01:00:00+00:00",
+      "game_time": "2026-12-16T01:00:00+00:00",
+      "event_status_id": 1,
+      "reason": "missing_price_edge_or_quote_timestamp"
+    },
+    {
+      "game_date": "2026-12-15",
+      "game": "Denver Nuggets @ Portland Trail Blazers",
+      "home_team": "Portland Trail Blazers",
+      "away_team": "Denver Nuggets",
+      "pick": "Portland Trail Blazers",
+      "confidence": 0.657,
+      "event_id": "espn:401910116",
+      "scheduled_start": "2026-12-16T04:00:00+00:00",
+      "game_time": "2026-12-16T04:00:00+00:00",
       "event_status_id": 1,
       "reason": "missing_price_edge_or_quote_timestamp"
     }
