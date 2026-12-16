@@ -1,42 +1,15 @@
 {
   "meta": {
     "sport": "NBA",
-    "generated_at": "2026-12-15T07:15:11.842065+00:00",
+    "generated_at": "2026-12-16T04:39:10.424671+00:00",
     "model_version": "1.0.0",
     "season": "2026-27",
     "status": "no_picks",
     "tier_definition": "edge-v1",
-    "research_forecast_count": 2,
-    "withheld_event_count": 0,
-    "notes": "No qualifying priced NBA picks for 2026-12-15; 2 unpriced or unverified forecasts retained as research-only"
+    "research_forecast_count": 0,
+    "withheld_event_count": 2,
+    "notes": "No qualifying priced NBA picks for 2026-12-15; 2 started or non-scheduled events withheld"
   },
   "bets": [],
-  "research_forecasts": [
-    {
-      "game_date": "2026-12-15",
-      "game": "San Antonio Spurs @ Cleveland Cavaliers",
-      "home_team": "Cleveland Cavaliers",
-      "away_team": "San Antonio Spurs",
-      "pick": "San Antonio Spurs",
-      "confidence": 0.704,
-      "event_id": "espn:401910115",
-      "scheduled_start": "2026-12-16T01:00:00+00:00",
-      "game_time": "2026-12-16T01:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-15",
-      "game": "Denver Nuggets @ Portland Trail Blazers",
-      "home_team": "Portland Trail Blazers",
-      "away_team": "Denver Nuggets",
-      "pick": "Portland Trail Blazers",
-      "confidence": 0.657,
-      "event_id": "espn:401910116",
-      "scheduled_start": "2026-12-16T04:00:00+00:00",
-      "game_time": "2026-12-16T04:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    }
-  ]
+  "research_forecasts": []
 }
