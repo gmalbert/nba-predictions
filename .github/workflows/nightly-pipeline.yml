@@ -150,6 +150,7 @@ jobs:
         continue-on-error: true
         env:
           PYTHONPATH: ${{ github.workspace }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
 
       - name: Commit best_bets_today.json
         if: steps.season_check.outputs.active == 'true'
