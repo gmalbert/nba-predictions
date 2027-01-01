@@ -1,135 +1,17 @@
 {
   "meta": {
     "sport": "NBA",
-    "generated_at": "2026-12-31T14:40:53.267775+00:00",
+    "generated_at": "2027-01-01T15:04:31.059520+00:00",
     "model_version": "1.0.0",
     "season": "2026-27",
-    "slate_date": "2026-12-31",
-    "quote_feed_status": "request_failed",
+    "slate_date": "2027-01-01",
+    "quote_feed_status": "ok",
     "status": "no_picks",
     "tier_definition": "edge-v1",
-    "research_forecast_count": 9,
+    "research_forecast_count": 0,
     "withheld_event_count": 0,
-    "notes": "No qualifying priced NBA picks for 2026-12-31; 9 unpriced or unverified forecasts retained as research-only"
+    "notes": "No qualifying priced NBA picks for 2027-01-01"
   },
   "bets": [],
-  "research_forecasts": [
-    {
-      "game_date": "2026-12-31",
-      "game": "San Antonio Spurs @ Charlotte Hornets",
-      "home_team": "Charlotte Hornets",
-      "away_team": "San Antonio Spurs",
-      "pick": "San Antonio Spurs",
-      "confidence": 0.532,
-      "event_id": "espn:401910226",
-      "scheduled_start": "2026-12-31T18:00:00+00:00",
-      "game_time": "2026-12-31T18:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "Milwaukee Bucks @ Atlanta Hawks",
-      "home_team": "Atlanta Hawks",
-      "away_team": "Milwaukee Bucks",
-      "pick": "Atlanta Hawks",
-      "confidence": 0.881,
-      "event_id": "espn:401910227",
-      "scheduled_start": "2026-12-31T20:00:00+00:00",
-      "game_time": "2026-12-31T20:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "Los Angeles Clippers @ Cleveland Cavaliers",
-      "home_team": "Cleveland Cavaliers",
-      "away_team": "Los Angeles Clippers",
-      "pick": "Cleveland Cavaliers",
-      "confidence": 0.794,
-      "event_id": "espn:401910228",
-      "scheduled_start": "2026-12-31T20:00:00+00:00",
-      "game_time": "2026-12-31T20:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "Orlando Magic @ Indiana Pacers",
-      "home_team": "Indiana Pacers",
-      "away_team": "Orlando Magic",
-      "pick": "Orlando Magic",
-      "confidence": 0.5640000000000001,
-      "event_id": "espn:401910229",
-      "scheduled_start": "2026-12-31T20:00:00+00:00",
-      "game_time": "2026-12-31T20:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "Denver Nuggets @ Minnesota Timberwolves",
-      "home_team": "Minnesota Timberwolves",
-      "away_team": "Denver Nuggets",
-      "pick": "Minnesota Timberwolves",
-      "confidence": 0.601,
-      "event_id": "espn:401910230",
-      "scheduled_start": "2026-12-31T21:00:00+00:00",
-      "game_time": "2026-12-31T21:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "Brooklyn Nets @ Sacramento Kings",
-      "home_team": "Sacramento Kings",
-      "away_team": "Brooklyn Nets",
-      "pick": "Brooklyn Nets",
-      "confidence": 0.633,
-      "event_id": "espn:401910231",
-      "scheduled_start": "2026-12-31T23:00:00+00:00",
-      "game_time": "2026-12-31T23:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "Los Angeles Lakers @ New Orleans Pelicans",
-      "home_team": "New Orleans Pelicans",
-      "away_team": "Los Angeles Lakers",
-      "pick": "Los Angeles Lakers",
-      "confidence": 0.755,
-      "event_id": "espn:401910232",
-      "scheduled_start": "2027-01-01T01:00:00+00:00",
-      "game_time": "2027-01-01T01:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "Miami Heat @ Oklahoma City Thunder",
-      "home_team": "Oklahoma City Thunder",
-      "away_team": "Miami Heat",
-      "pick": "Oklahoma City Thunder",
-      "confidence": 0.562,
-      "event_id": "espn:401910233",
-      "scheduled_start": "2027-01-01T01:00:00+00:00",
-      "game_time": "2027-01-01T01:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    },
-    {
-      "game_date": "2026-12-31",
-      "game": "New York Knicks @ Phoenix Suns",
-      "home_team": "Phoenix Suns",
-      "away_team": "New York Knicks",
-      "pick": "New York Knicks",
-      "confidence": 0.5640000000000001,
-      "event_id": "espn:401910234",
-      "scheduled_start": "2027-01-01T02:00:00+00:00",
-      "game_time": "2027-01-01T02:00:00+00:00",
-      "event_status_id": 1,
-      "reason": "missing_price_edge_or_quote_timestamp"
-    }
-  ]
+  "research_forecasts": []
 }
